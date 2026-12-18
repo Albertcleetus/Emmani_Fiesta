@@ -31,7 +31,17 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 
 /* hidden ornaments */
 .ball{position:absolute;cursor:pointer;transform-origin:50% 4%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-.ball img{width:100%;height:auto;pointer-events:none;transform-origin:50% 55%;filter:brightness(.92) saturate(.92)}  /* blend into the painting */
+.ball img{position:relative;width:100%;height:auto;pointer-events:none;transform-origin:50% 55%;filter:brightness(.92) saturate(.92)}  /* blend into the painting */
+/* soft golden halo behind every ornament, gently pulsing (each at its own rhythm) */
+.ball::before{content:"";position:absolute;left:-45%;top:-25%;width:190%;height:170%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 58%,rgba(255,236,170,.75) 0%,rgba(255,200,90,.35) 30%,rgba(255,180,60,0) 62%);
+  animation:halo 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes halo{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+/* hint ring shown around an ornament when nobody has found one for a while */
+.hint{position:absolute;left:50%;top:58%;width:260%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  border:3px solid #ffe08a;box-shadow:0 0 16px rgba(255,210,100,.9),inset 0 0 12px rgba(255,210,100,.6);
+  transform:translate(-50%,-50%);animation:hintPing 1.3s ease-out infinite}
+@keyframes hintPing{0%{transform:translate(-50%,-50%) scale(1.4);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-50%) scale(.75);opacity:0}}
 .ball::after{content:"";position:absolute;left:-80%;top:-50%;width:260%;height:220%;border-radius:50%}  /* generous tap area */
 .ball.found{pointer-events:none}
 
@@ -401,6 +411,7 @@ const balls = CONFIG.spots.map((spot, i) => {
   const el = document.createElement('div'); el.className = 'ball';
   el.innerHTML = `<img src="${CONFIG.balls[spot.t]}" alt="Ornament">`;
   $('world').appendChild(el);
+  el.style.setProperty('--d', (i * .4).toFixed(1) + 's');
   const b = { el, spot, i, found: false };
   // gentle swing from the hook + an occasional glint to hint where it hides
   b.swing = gsap.fromTo(el, { rotation: -4 }, { rotation: 4, duration: rnd(1.4, 2), yoyo: true, repeat: -1, ease: 'sine.inOut', delay: rnd(0, 1) });
@@ -432,6 +443,19 @@ function breatheText() {
   gsap.to('#subText', { scale: 1.06, boxShadow: '0 0 34px rgba(255,205,100,.75)', duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
 }
 
+/* if nobody finds an ornament for a while, ring the next one */
+const HINT_AFTER = 8;          // seconds without a find before the hint ring appears
+let hintCall = null;
+function clearHint() { document.querySelectorAll('.hint').forEach(h => h.remove()); }
+function armHint() {
+  hintCall && hintCall.kill(); clearHint();
+  if (state !== 'hunt') return;
+  hintCall = gsap.delayedCall(HINT_AFTER, () => {
+    const b = balls.find(b => !b.found); if (!b || state !== 'hunt') return;
+    const r = document.createElement('div'); r.className = 'hint'; b.el.appendChild(r);
+  });
+}
+
 function buildTray() {
   $('tray').innerHTML = CONFIG.spots.map(s => `<div class="slot"><img src="${CONFIG.balls[s.t]}" alt=""></div>`).join('');
   updateCounter();
@@ -441,7 +465,7 @@ function updateCounter() { $('counter').textContent = `${found} / ${CONFIG.spots
 function collect(b) {
   if (state !== 'hunt' || b.found) return;
   audio.startMusic();
-  b.found = true; b.el.classList.add('found'); b.swing.kill();
+  b.found = true; b.el.classList.add('found'); b.swing.kill(); clearHint(); armHint();
   if (breathBall === b) { breathTl.kill(); gsap.set(b.el.querySelector('img'), { scale: 1, clearProps: 'filter' }); gsap.delayedCall(.8, breatheNext); }
   const idx = found++, r = b.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   audio.collect(idx);
@@ -607,7 +631,7 @@ gsap.from('#titleText', { y: -40, autoAlpha: 0, duration: 1.2, ease: 'back.out(1
 gsap.from('#subText', { y: 20, autoAlpha: 0, duration: .9, delay: .5 });
 gsap.from('#tray .slot', { y: 40, autoAlpha: 0, duration: .6, stagger: .08, delay: .8, ease: 'back.out(2)' });
 gsap.from('.ball', { scale: 0, duration: .6, stagger: .12, delay: 1, ease: 'back.out(2)' });
-gsap.delayedCall(2.2, () => { breatheNext(); breatheText(); });
+gsap.delayedCall(2.2, () => { breatheNext(); breatheText(); armHint(); });
 </script>
 </body>
 </html>
