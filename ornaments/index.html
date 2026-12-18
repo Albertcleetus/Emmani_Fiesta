@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Santa's Magical Gift Opening — Interactive Inauguration</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&family=Playball&family=Playfair+Display:ital,wght@0,700;0,800;1,700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -29,20 +29,18 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 #maskQ{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:'Mountains of Christmas',cursive;font-weight:700;
   color:#fff;font-size:clamp(34px,5vw,80px);text-shadow:0 0 18px rgba(120,190,255,.9),0 3px 0 #b3192c}
 
-/* hidden ornaments */
-.ball{position:absolute;cursor:pointer;transform-origin:50% 4%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
-.ball img{position:relative;width:100%;height:auto;pointer-events:none;transform-origin:50% 55%;filter:brightness(.92) saturate(.92)}  /* blend into the painting */
-/* soft golden halo behind every ornament, gently pulsing (each at its own rhythm) */
-.ball::before{content:"";position:absolute;left:-45%;top:-25%;width:190%;height:170%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 50% 58%,rgba(255,236,170,.75) 0%,rgba(255,200,90,.35) 30%,rgba(255,180,60,0) 62%);
-  animation:halo 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
-@keyframes halo{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
-/* hint ring shown around an ornament when nobody has found one for a while */
-.hint{position:absolute;left:50%;top:58%;width:260%;aspect-ratio:1;border-radius:50%;pointer-events:none;
-  border:3px solid #ffe08a;box-shadow:0 0 16px rgba(255,210,100,.9),inset 0 0 12px rgba(255,210,100,.6);
-  transform:translate(-50%,-50%);animation:hintPing 1.3s ease-out infinite}
-@keyframes hintPing{0%{transform:translate(-50%,-50%) scale(1.4);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-50%) scale(.75);opacity:0}}
-.ball::after{content:"";position:absolute;left:-80%;top:-50%;width:260%;height:220%;border-radius:50%}  /* generous tap area */
+/* ornaments: only the current one is on screen */
+.ball{position:absolute;cursor:pointer;transform-origin:50% 4%;visibility:hidden}
+.ball img{position:relative;width:100%;height:auto;pointer-events:none}
+/* the highlight shader draws the ornament itself plus its outline, glow and light rays (see HIGHLIGHT SHADER) */
+#aura{position:absolute;left:50%;top:50%;width:320%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+.ball.lit img{opacity:0}
+/* simple glow for devices without WebGL */
+.ball.plain img{filter:drop-shadow(0 0 4px #fff3c4) drop-shadow(0 0 18px rgba(255,200,80,.95))}
+/* darkens the scene everywhere except around the current ornament */
+#spotlight{position:absolute;left:-150%;top:-150%;width:300%;height:300%;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 50%,rgba(3,8,30,0) 0%,rgba(3,8,30,0) 3.5%,rgba(3,8,30,.5) 13%)}
+.ball::after{content:"";position:absolute;left:-40%;top:-25%;width:180%;height:150%;border-radius:50%}  /* generous tap area */
 .ball.found{pointer-events:none}
 
 /* ---------- sky (above the world, revealed by the camera tilt) ---------- */
@@ -55,11 +53,6 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 #boxGlow{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;z-index:3;border-radius:50%;pointer-events:none;
   visibility:hidden;mix-blend-mode:screen;
   background:radial-gradient(circle,rgba(255,248,220,.95) 0%,rgba(255,210,110,.5) 26%,rgba(255,170,60,.12) 50%,transparent 68%)}
-#rays{position:fixed;left:0;top:0;width:1500px;height:1500px;margin:-750px 0 0 -750px;z-index:3;pointer-events:none;visibility:hidden;
-  mix-blend-mode:screen;border-radius:50%;
-  background:repeating-conic-gradient(from 0deg,rgba(255,232,170,.32) 0deg 5deg,transparent 5deg 15deg);
-  -webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%)}
-
 #snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #snow{z-index:5}#fx{z-index:6}
 #flash{position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff8e6;visibility:hidden}
@@ -82,31 +75,67 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 #counter{bottom:calc(3% + clamp(56px,5.6vw,86px));font-weight:800;letter-spacing:.2em;font-size:clamp(11px,1vw,14px);text-transform:uppercase;
   text-shadow:0 2px 8px #000}
 
-#launch{top:50%;transform:translateY(-50%);visibility:hidden}
-#launch .eyebrow{font-size:clamp(22px,2.8vw,44px);color:#ffd76a;text-shadow:0 0 18px rgba(255,200,80,.6),0 3px 10px rgba(0,0,0,.5)}
-#eventName{font-family:Cinzel,serif;font-weight:900;font-size:clamp(30px,6vw,108px);padding:0 4vw;letter-spacing:.04em;line-height:1.08;
-  filter:drop-shadow(0 0 22px rgba(255,215,120,.6)) drop-shadow(0 4px 6px rgba(0,10,40,.7))}
-#eventName .ch{display:inline-block;background:linear-gradient(180deg,#fffdf2 0%,#ffe9a8 38%,#f2b840 64%,#a86d12 100%);
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-#launch .tag{margin-top:.8em;font-weight:700;letter-spacing:.28em;text-transform:uppercase;font-size:clamp(11px,1.2vw,17px);color:#e9f3ff;
-  text-shadow:0 2px 8px rgba(0,10,40,.9)}
-#replay{pointer-events:auto;margin-top:1.6em;cursor:pointer;background:rgba(255,255,255,.1);color:#fff;
-  border:1.5px solid rgba(255,255,255,.65);border-radius:40px;padding:.7em 1.6em;font:800 13px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+/* final screen (artwork: final-card.js) */
+#launch{inset:0;display:grid;place-items:center;visibility:hidden}
+#card{position:relative;width:min(97vw,128vh);aspect-ratio:1560/1170}
+.lay{position:absolute;inset:0;opacity:0;will-change:transform,opacity}
+/* the two logos in the top corners */
+.logo{position:absolute;opacity:0}
+.logo svg,.logo img{display:block;width:100%;height:auto}
+#logoUGC{left:3vw;top:5vh;width:max(8.5vw,76px)}
+#logoNaipunnya{right:3vw;top:5vh;width:max(16.5vw,140px)}   /* same top and side padding as #logoUGC */
+.lay svg{display:block;width:100%;height:100%;overflow:visible}
+#backdrop{position:fixed;inset:-3%;z-index:2;pointer-events:none;visibility:hidden;will-change:transform,opacity}
+#backdrop svg{width:100%;height:100%;filter:blur(5px) brightness(.62)}
 
 #controls{position:fixed;top:14px;right:16px;z-index:10}
 #controls button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(10,30,70,.35);
   color:#fff;font-size:17px;cursor:pointer;backdrop-filter:blur(4px)}
 #help{position:fixed;left:14px;bottom:10px;z-index:10;font-size:11px;opacity:.5;letter-spacing:.04em;text-shadow:0 1px 4px #000}
+
+/* ---------- loading / start screen ---------- */
+#loader{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 38%,#17336f 0%,#0a1840 55%,#040a1f 100%)}
+#loaderBg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(16px) brightness(.42) saturate(1.1);opacity:0;transition:opacity 1.4s}
+#loader .box{position:relative;padding:0 6vw}
+#loaderOrn{width:clamp(70px,8vw,120px);margin:0 auto 1.1em;transform-origin:50% 4%;filter:drop-shadow(0 0 26px rgba(255,210,110,.65))}
+#loaderTitle{font-size:clamp(30px,4.4vw,68px);line-height:1.05;color:#fff;
+  text-shadow:0 3px 0 #b3192c,0 0 26px rgba(255,210,120,.45),0 8px 22px rgba(5,15,50,.8)}
+#loadWrap{margin-top:1.6em}
+#loadWrap .bar{width:min(340px,70vw);height:8px;margin:0 auto .8em;border-radius:8px;overflow:hidden;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,215,120,.45)}
+#loadBar{display:block;height:100%;width:0;border-radius:8px;transition:width .3s ease-out;
+  background:linear-gradient(90deg,#e0a530,#fff3c4,#e0a530);box-shadow:0 0 12px rgba(255,210,110,.85)}
+#loadMsg{font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:clamp(11px,1vw,14px);color:#e9f3ff;opacity:.8}
+#startBtn{display:none;margin-top:1.8em;cursor:pointer;border:none;border-radius:60px;padding:1em 2.4em;
+  font:800 clamp(15px,1.6vw,22px) Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#7a0a18;
+  background:linear-gradient(180deg,#fffbe8 0%,#ffe08a 45%,#e9ad35 100%);
+  box-shadow:0 0 34px rgba(255,205,90,.7),0 6px 0 #9b6a1c,inset 0 2px 0 rgba(255,255,255,.8)}
+#startBtn:hover{filter:brightness(1.08)}
+#startBtn:active{transform:translateY(3px);box-shadow:0 0 34px rgba(255,205,90,.7),0 3px 0 #9b6a1c,inset 0 2px 0 rgba(255,255,255,.8)}
+/* while the start screen is up, snow and sparkles fall in front of it */
+body.intro #snow{z-index:51}
+body.intro #fx{z-index:52}
 </style>
 </head>
-<body>
+<body class="intro">
+<div id="loader">
+  <div id="loaderBg"></div>
+  <div class="box">
+    <img id="loaderOrn" src="assets/ball1.png" alt="">
+    <h2 class="xmas" id="loaderTitle"></h2>
+    <div id="loadWrap"><div class="bar"><i id="loadBar"></i></div><div id="loadMsg"></div></div>
+    <button id="startBtn"></button>
+  </div>
+</div>
 <div id="sky"><img src="assets/sky.jpg" alt=""></div>
+<div id="backdrop"></div>
 <div id="world">
   <img class="layer" id="scene" alt="Snowy cabin, Christmas tree and Santa">
   <img class="layer" id="anim" alt="">
   <div id="mask"><div id="frost"></div><div id="maskQ">?</div></div>
+  <div id="spotlight"></div>
 </div>
-<div id="rays"></div>
 <div id="boxGlow"></div>
 <canvas id="snow"></canvas>
 <canvas id="fx"></canvas>
@@ -119,39 +148,50 @@ img{display:block;-webkit-user-drag:none;user-select:none}
 <div id="counter" class="ui"></div>
 <div id="tray" class="ui"></div>
 <div id="launch" class="ui">
-  <div class="eyebrow xmas" id="eyebrow"></div>
-  <div id="eventName"></div>
-  <div class="tag" id="tagline"></div>
-  <button id="replay">↺ Replay</button>
+  <div id="card"></div>
+  <div class="logo" id="logoUGC"></div>
+  <div class="logo" id="logoNaipunnya"><img src="assets/logo-naipunnya.png" alt="Naipunnya – To reach the unreachable"></div>
 </div>
 
 <div id="controls"><button id="muteBtn" title="Music & sound (M)">♪</button></div>
 <div id="help">Presenter keys · Enter = find next ornament · M = sound</div>
 
+<script src="final-card.js"></script>
 <script>
 /* ============================ CONFIG — edit for your event ============================ */
 const CONFIG = {
   title:     "Santa's Magical Gift Opening",
   subtitle:  '✨ Find the 6 hidden ornaments to reveal Santa’s surprise! ✨',
   foundText: 'Santa is here! ✨',
-  eyebrow:   '✦ Officially Launching ✦',
-  eventName: 'EMMANO FIESTA 2026',
-  tagline:   '',                                  // optional line under the name (leave empty to hide)
+  // the final screen
+  heading:    'Christmas Eve',                    // the first letter is drawn as the big swash letter under the hat
+  subheading: 'CELEBRATIONS',
+  eventLines: ['EMMANO', 'FIESTA-2026'],          // the two lines on the red ribbon
+  tagline:    'All Hearts, One Celebration',
+  // music: one file repeats during the interaction, the other takes over when the camera starts to rise after the gift GIF
+  interactionMusic: 'assets/interaction-music.mp3',
+  revealMusic: 'assets/reveal-music.mp3',
+  musicStart: 45,                                 // the camera starts rising on this second of revealMusic
+  introVolume:  .7,                               // interactionMusic (0–1)
+  bellVolume:   .6,                               // Christmas bells when an ornament is clicked (0–1)
+  revealVolume: .85,                              // revealMusic (0–1)
+  loadingText: 'Preparing the magic…',            // shown under the progress bar on the start screen
+  startButton: '✨ Ready for Inauguration ✨',     // the button that starts the show
   scene: 'assets/scene.jpg',
   sky:   'assets/sky.jpg',
   balls: ['assets/ball1.png', 'assets/ball2.png'],             // the two ornament types
   openFrames: ['assets/open0.jpg', 'assets/open1.jpg', 'assets/open2.jpg', 'assets/open3.jpg'],  // the gift-opening GIF, frame by frame
   frameMs: 700,                                                  // GIF frame time
-  // hiding spots inside the scene image (0–1 of width / height) and which ornament type
+  // where the ornaments appear, one after another in this order (0–1 of the scene's width / height), and which ornament type
+  // s = ornament width as a share of the scene width — raise it for bigger ornaments
   spots: [
-    { x: .818, y: .242, t: 0, s: .015 },   // Christmas tree, near the top
-    { x: .764, y: .420, t: 1, s: .017 },   // Christmas tree, left middle
-    { x: .847, y: .586, t: 0, s: .019 },   // Christmas tree, lower right
-    { x: .741, y: .675, t: 1, s: .020 },   // among the presents
-    { x: .544, y: .693, t: 0, s: .019 },   // by the porch bushes
-    { x: .187, y: .684, t: 1, s: .022 },   // in the snow by the left fence
+    { x: .795, y: .400, t: 0, s: .056 },   // Christmas tree
+    { x: .120, y: .420, t: 1, s: .056 },   // snowy tree on the left
+    { x: .530, y: .670, t: 0, s: .058 },   // by the porch
+    { x: .930, y: .300, t: 1, s: .054 },   // branch on the right
+    { x: .500, y: .300, t: 0, s: .054 },   // cabin roof
+    { x: .770, y: .690, t: 1, s: .060 },   // among the presents
   ],
-  // s = ornament width as a share of the scene width (sized to match the decorations around it)
   santa: { x: .335, y: .675, w: .23, h: .50 }, // the masked area (Santa + gift) in the scene image
   boxInGif: { x: .401, y: .528 },              // where the gift opens in the GIF frames
 };
@@ -161,68 +201,78 @@ const vw = () => innerWidth, vh = () => innerHeight;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const DPR = Math.min(devicePixelRatio || 1, 2);
 const IMG_A = 1672 / 941;
-let state = 'hunt';   // hunt → revealed → opening → sky → launched
+let state = 'intro';  // intro → hunt → revealed → opening → sky → launched
 let found = 0;
 
-/* ============================ AUDIO (all synthesised) ============================ */
+/* ============================ AUDIO (one music file) ============================ */
 const audio = (() => {
-  let ctx, master, music, on = true, started = false, nextT = 0;
-  const SEMI = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
-  const hz = n => 440 * Math.pow(2, (SEMI[n[0]] + (+n.slice(-1) - 4) * 12) / 12);
+  let ctx, out, intro, on = true, started = false, track = null, introTrack = null;
+  // the music files are fetched while the start screen is up
+  const load = url => fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status)))
+    .catch(e => { console.warn('Music not loaded:', url, e.message); return null; });
+  const introFile = load(CONFIG.interactionMusic), file = load(CONFIG.revealMusic);
   function ac() {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = .75; master.connect(ctx.destination);
-      music = ctx.createGain(); music.gain.value = .3; music.connect(master);
+      out = ctx.createGain(); out.gain.value = on ? 1 : 0; out.connect(ctx.destination);
+      intro = ctx.createGain(); intro.gain.value = CONFIG.introVolume; intro.connect(out);
+      const decode = f => f.then(b => b && ctx.decodeAudioData(b)).catch(() => null);
+      introTrack = decode(introFile); track = decode(file);
     }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
-  function bellAt(f, t, dur = 1.4, vol = .15, dest = master) {
-    [[1, 1], [2, .32], [3.01, .1]].forEach(([m, v]) => {
+  /* the interaction music, repeated without a gap until the reveal music has taken over */
+  let introSrc = null;
+  function playIntro(buf) {
+    introSrc = ctx.createBufferSource(); introSrc.buffer = buf; introSrc.loop = true;
+    introSrc.connect(intro); introSrc.start();
+  }
+  /* Christmas bells for a clicked ornament: sleigh bells and a chime in C major (the key of the music) that climbs with every ornament */
+  const CHIMES = [[72, 76, 79], [74, 79, 83], [76, 79, 84], [77, 81, 86], [79, 83, 88], [72, 76, 79, 84, 88, 91, 96]];   // MIDI notes
+  function bell(dest, midi, at, vol) {
+    const f = 440 * 2 ** ((midi - 69) / 12);
+    [[1, 1, 1.8], [2, .45, 1.1], [3.01, .28, .7], [5.4, .14, .35]].forEach(([mul, amp, len]) => {   // overtones of a small bell
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.value = f * m;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .006);
-      g.gain.exponentialRampToValueAtTime(.0001, t + dur / m);
-      o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .1);
+      o.frequency.value = f * mul; o.connect(g).connect(dest);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * amp, at + .004);
+      g.gain.exponentialRampToValueAtTime(.0001, at + len);
+      o.start(at); o.stop(at + len + .02);
     });
   }
-  const bell = (f, when = 0, dur, vol) => { ac(); bellAt(f, ctx.currentTime + when, dur, vol); };
-  function whoosh(dur = 2.2, up = true) {
-    ac(); const t = ctx.currentTime, b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const s = ctx.createBufferSource(); s.buffer = b;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
-    f.frequency.setValueAtTime(up ? 300 : 3000, t); f.frequency.exponentialRampToValueAtTime(up ? 4000 : 400, t + dur * .8);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur);
-    s.connect(f).connect(g).connect(master); s.start(t);
+  let hiss = null;
+  function sleigh(dest, at, vol) {
+    if (!hiss) {
+      hiss = ctx.createBuffer(1, ctx.sampleRate * .2, ctx.sampleRate);
+      const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    [5200, 7400, 9800].forEach(fq => {                 // noise ringing at three high pitches = jingling metal
+      const n = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+      n.buffer = hiss; b.type = 'bandpass'; b.frequency.value = fq; b.Q.value = 14; n.connect(b).connect(g).connect(dest);
+      g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.0001, at + .16); n.start(at);
+    });
   }
-  // "Jingle Bells" (public domain) as a music-box loop
-  const SONG = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
-    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
-    ['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
-    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
-  const BASS = ['C3','C3','C3','C3','F3','C3','D3','G3','C3','C3','C3','C3','F3','C3','G3','C3'];
-  function loop() {
-    const beat = .34; let t = nextT;
-    SONG.forEach(([n, b]) => { bellAt(hz(n), t, 1.3, .13, music); t += b * beat; });
-    BASS.forEach((n, i) => { bellAt(hz(n), nextT + i * 4 * beat, 2.2, .1, music); bellAt(hz(n) * 1.5, nextT + (i * 4 + 2) * beat, 1.6, .05, music); });
-    nextT += 66 * beat;
-    setTimeout(loop, (nextT - ctx.currentTime - 1) * 1000);
+  function ornamentBells(i) {
+    ac(); const t = ctx.currentTime + .01, notes = CHIMES[Math.min(i, CHIMES.length - 1)], g = ctx.createGain();
+    g.gain.value = CONFIG.bellVolume; g.connect(out);
+    notes.forEach((m, k) => bell(g, m, t + k * .085, k === notes.length - 1 ? .42 : .32));
+    (notes.length > 3 ? [0, .13, .26, .39, .52, .65] : [0, .13, .26]).forEach((d, k) => sleigh(g, t + d, k % 2 ? .5 : .9));
   }
   return {
-    unlock: ac,
-    startMusic() { ac(); if (started) return; started = true; nextT = ctx.currentTime + .15; loop(); },
-    toggle() { ac(); on = !on; master.gain.setTargetAtTime(on ? .75 : 0, ctx.currentTime, .05); return on; },
-    collect(i) { const n = [1046.5, 1174.7, 1318.5, 1568, 2093]; const f = n[i % n.length] * (i >= n.length ? 2 : 1); bell(f, 0, 1.6, .2); bell(f * 1.5, .07, 1, .07); bell(f * 2, .14, .8, .04); },
-    reveal() { [1046.5, 1318.5, 1568, 2093, 2637].forEach((f, i) => bell(f, i * .11, 1.8, .16)); },
-    magic() { whoosh(3.2); for (let i = 0; i < 50; i++) bell(rnd(1400, 4200), rnd(0, 3), .5, .04); },
-    pop() { bell(523.25, 0, 1.2, .16); bell(784, .05, 1.2, .1); whoosh(1.2, false); },
-    fanfare() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { bell(f, i * .09, 2.6, .14); bell(f / 2, i * .09, 2.6, .06); });
-      [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, .7 + i * .16, 2.2, .1));
+    files: [introFile, file], unlock: ac, ornamentBells,
+    startMusic() { ac(); if (started) return; started = true; introTrack.then(buf => buf && playIntro(buf)); },
+    toggle() { on = !on; ac(); out.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .05); return on; },
+    /* cross-fade from the interaction music to the reveal music, so that the latter reaches CONFIG.musicStart in exactly `lead` seconds, then play it to its end */
+    async blendToReveal(lead) {
+      ac(); const t0 = ctx.currentTime, buf = await track; if (!buf) return;
+      const now = ctx.currentTime, left = Math.max(.4, t0 + lead - now), N = 33;
+      const curve = f => Float32Array.from({ length: N }, (_, i) => f(i / (N - 1) * Math.PI / 2));
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.connect(g).connect(out);
+      g.gain.setValueCurveAtTime(curve(x => Math.sin(x) * CONFIG.revealVolume), now, left);
+      intro.gain.setValueCurveAtTime(curve(x => Math.cos(x) * CONFIG.introVolume), now, left);
+      src.start(now, Math.max(0, CONFIG.musicStart - lead + (now - t0)));
+      if (introSrc) introSrc.stop(now + left + .1);
     },
-    boom() { bell(rnd(180, 260), 0, .6, .12); for (let i = 0; i < 5; i++) bell(rnd(2000, 4000), rnd(.05, .5), .3, .03); },
   };
 })();
 $('muteBtn').onclick = e => { e.stopPropagation(); e.currentTarget.style.opacity = audio.toggle() ? 1 : .4; };
@@ -241,7 +291,7 @@ const SPR = {
   red:  makeSprite('rgba(255,240,240,1)', 'rgba(255,60,80,.85)'),
   green:makeSprite('rgba(240,255,240,1)', 'rgba(70,230,120,.85)'),
 };
-const FW_COLORS = ['gold', 'red', 'green', 'cyan', 'gold', 'snow'];
+const FW_COLORS = ['gold', 'red', 'green', 'cyan', 'gold'];   // no white: only real snow is white, and it only falls
 const snowCv = $('snow'), sctx = snowCv.getContext('2d'), fxCv = $('fx'), fctx = fxCv.getContext('2d');
 let flakes = [], wind = .4, windTarget = .4, snowBoost = 1;
 function sizeCanvases() {
@@ -259,7 +309,7 @@ addEventListener('pointermove', e => { if (lastPX !== null) windTarget = Math.ma
 
 const parts = [];
 let stream = null;   // continuous magic emitter {x,y,rate}
-function sparkle(x, y, n = 20, spr = 'snow', spd = 160) {
+function sparkle(x, y, n = 20, spr = 'gold', spd = 160) {
   for (let i = 0; i < n; i++) {
     const a = rnd(0, 6.28), s = rnd(.3, 1) * spd;
     parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 60, drag: 2.2, age: 0, max: rnd(.5, 1.1), size: rnd(3, 8), spr });
@@ -270,10 +320,9 @@ function firework() {
   parts.push({ rocket: true, x, y: vh() + 10, vx: rnd(-30, 30), vy: -Math.sqrt(2 * 380 * (vh() - ty)), g: 380, drag: 0, age: 0, max: 5, size: 7, spr: 'gold', ty, col });
 }
 function explode(x, y, col) {
-  audio.boom();
   for (let i = 0, n = 90; i < n; i++) {
     const a = i / n * 6.283 + rnd(-.05, .05), s = rnd(120, 300);
-    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 90, drag: 1.6, age: 0, max: rnd(1.2, 2), size: rnd(5, 9), spr: Math.random() < .2 ? 'snow' : col, flick: true });
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 90, drag: 1.6, age: 0, max: rnd(1.2, 2), size: rnd(5, 9), spr: Math.random() < .2 ? 'gold' : col, flick: true });
   }
 }
 /* light streaks: thin glowing comet trails that follow a curve (cubic bezier) and leave a fading tail */
@@ -292,7 +341,7 @@ function drawStreaks(dt) {
       let u = Math.min(1, age / s.dur); u = 1 - Math.pow(1 - u, 2.2);      // fast launch, gentle finish
       const [a, b, c, d] = s.P, x = bez(a.x, b.x, c.x, d.x, u), y = bez(a.y, b.y, c.y, d.y, u);
       s.pts.push({ x, y, t: fxClock });
-      if (Math.random() < .5) parts.push({ x, y, vx: rnd(-30, 30), vy: rnd(-10, 40), g: 30, drag: 2, age: 0, max: rnd(.4, .9), size: rnd(2, 4.5), spr: Math.random() < .8 ? 'gold' : 'snow' });
+      if (Math.random() < .5) parts.push({ x, y, vx: rnd(-30, 30), vy: rnd(-10, 40), g: 30, drag: 2, age: 0, max: rnd(.4, .9), size: rnd(2, 4.5), spr: 'gold' });
       if (u >= 1) { s.done = true; s.onDone && s.onDone(x, y); }
     }
     while (s.pts.length && fxClock - s.pts[0].t > LIFE) s.pts.shift();
@@ -308,6 +357,15 @@ function drawStreaks(dt) {
       }
     }
     if (!s.done && pts.length) { const h = pts[pts.length - 1], z = s.width * 4.5; fctx.globalAlpha = 1; fctx.drawImage(SPR.gold, h.x - z, h.y - z, z * 2, z * 2); }
+  }
+}
+/* confetti cannon: side -1 = bottom left corner, 1 = bottom right */
+const CONFETTI = ['#ffd24a', '#fff1b8', '#ff3b52', '#2fd07a', '#ffffff', '#ff8a3c'];
+function confetti(side, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(.95, 1.5), s = rnd(.8, 2.1) * vh();
+    parts.push({ conf: CONFETTI[(Math.random() * CONFETTI.length) | 0], x: side < 0 ? -10 : vw() + 10, y: vh() + 10, vx: -side * Math.cos(a) * s * 1.5, vy: -Math.sin(a) * s,
+      g: 260, drag: 1.6, age: 0, max: rnd(3.5, 6), size: rnd(5, 11), spin: rnd(4, 11), ph: rnd(0, 6.28) });
   }
 }
 function updateFX(dt) {
@@ -334,6 +392,12 @@ function updateFX(dt) {
         if (p.vy >= -20 || p.y <= p.ty) { explode(p.x, p.y, p.col); parts.splice(i, 1); continue; }
       }
     }
+    if (p.conf) {
+      const a = p.ph + p.age * p.spin;
+      fctx.save(); fctx.globalCompositeOperation = 'source-over'; fctx.globalAlpha = Math.min(1, (p.max - p.age) * 1.5);
+      fctx.translate(p.x + Math.sin(a * .5) * 12, p.y); fctx.rotate(a * .6); fctx.scale(1, Math.cos(a));
+      fctx.fillStyle = p.conf; fctx.fillRect(-p.size / 2, -p.size, p.size, p.size * 2); fctx.restore(); continue;
+    }
     let al = 1 - p.age / p.max; if (p.flick) al *= .6 + Math.random() * .4;
     fctx.globalAlpha = Math.max(0, al);
     fctx.drawImage(SPR[p.spr], p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
@@ -341,13 +405,15 @@ function updateFX(dt) {
   fctx.globalAlpha = 1; fctx.globalCompositeOperation = 'source-over';
 }
 
-let lastT = performance.now(), scrollV = 0;   // scrollV: extra downward drift while the camera tilts up
+let lastT = performance.now(), lastPan = 0;   // lastPan: scene position at the previous frame
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
   windTarget += (.4 - windTarget) * dt * .8; wind += (windTarget - wind) * dt * 2;
+  // when the camera tilts up, the snow moves down together with the scene, so it never seems to rise against the picture
+  const panY = gsap.getProperty('#world', 'y') || 0, pan = Math.max(0, panY - lastPan); lastPan = panY;
   sctx.clearRect(0, 0, vw(), vh());
   for (const f of flakes) {
-    f.y += (f.vy * snowBoost + scrollV * (.4 + f.r / 4)) * dt;
+    f.y += f.vy * snowBoost * dt + pan;
     f.x += (Math.sin(t * f.sf + f.ph) * f.amp * .05 + wind * f.r * 3.5) * dt * 10;
     if (f.y > vh() + 10) Object.assign(f, newFlake(false));
     if (f.x > vw() + 60) f.x = -50; else if (f.x < -60) f.x = vw() + 50;
@@ -356,6 +422,7 @@ function frame(now) {
   }
   sctx.globalAlpha = 1;
   updateFX(dt);
+  drawAura(dt);
   requestAnimationFrame(frame);
 }
 
@@ -371,10 +438,12 @@ function layout() {
   Object.assign($('mask').style, { left: (s.x - s.w / 2) * w + 'px', top: (s.y - s.h / 2) * h + 'px', width: s.w * w + 'px', height: s.h * h + 'px' });
   // ornaments: keep each one inside the visible part of the screen (narrow screens crop the sides)
   balls.forEach(b => {
+    if (b.found) return;
     const bw = b.spot.s * w;
     let sx = W.x + b.spot.x * w; sx = Math.max(bw * .9, Math.min(vw() - bw * .9, sx));
-    let sy = W.y + b.spot.y * h; sy = Math.max(vh() * .2, Math.min(vh() * .84, sy));
+    let sy = W.y + b.spot.y * h; sy = Math.max(vh() * .2, Math.min(vh() * .76, sy));
     Object.assign(b.el.style, { width: bw + 'px', left: sx - W.x - bw / 2 + 'px', top: sy - W.y - bw * .65 + 'px' });
+    b.cx = sx - W.x; b.cy = sy - W.y;
   });
 }
 
@@ -411,49 +480,119 @@ const balls = CONFIG.spots.map((spot, i) => {
   const el = document.createElement('div'); el.className = 'ball';
   el.innerHTML = `<img src="${CONFIG.balls[spot.t]}" alt="Ornament">`;
   $('world').appendChild(el);
-  el.style.setProperty('--d', (i * .4).toFixed(1) + 's');
   const b = { el, spot, i, found: false };
-  // gentle swing from the hook + an occasional glint to hint where it hides
-  b.swing = gsap.fromTo(el, { rotation: -4 }, { rotation: 4, duration: rnd(1.4, 2), yoyo: true, repeat: -1, ease: 'sine.inOut', delay: rnd(0, 1) });
+  // gentle swing from the hook
+  b.swing = gsap.fromTo(el, { rotation: -5 }, { rotation: 5, duration: 1.5, yoyo: true, repeat: -1, ease: 'sine.inOut' });
   el.addEventListener('pointerdown', e => { e.stopPropagation(); collect(b); });
-  el.addEventListener('pointerenter', () => !b.found && gsap.to(el, { scale: 1.18, duration: .2 }));
-  el.addEventListener('pointerleave', () => !b.found && gsap.to(el, { scale: 1, duration: .2 }));
   return b;
 });
+let current = null;             // the one ornament on screen right now
 setInterval(() => {               // glints
-  if (state !== 'hunt') return;
-  const left = balls.filter(b => !b.found); if (!left.length) return;
-  const b = left[(Math.random() * left.length) | 0], r = b.el.getBoundingClientRect();
-  sparkle(r.left + r.width * .35, r.top + r.height * .45, 6, 'snow', 50);
-}, 1400);
+  if (state !== 'hunt' || !current) return;
+  const r = current.el.getBoundingClientRect();
+  sparkle(rnd(r.left, r.right), rnd(r.top, r.bottom), 6, 'gold', 70);
+}, 900);
 
-/* one ornament at a time "breathes" (gentle glow + swell) so guests feel it is tappable */
-let breathIdx = 0, breathTl = null, breathBall = null;
-function breatheNext() {
+/* the next ornament appears in its own place: pop, sparkles, spotlight */
+function spawnNext() {
   if (state !== 'hunt') return;
-  const left = balls.filter(b => !b.found); if (!left.length) return;
-  const b = left[breathIdx++ % left.length], img = b.el.querySelector('img');
-  breathBall = b;
-  breathTl = gsap.timeline({ onComplete: breatheNext })
-    .to(img, { scale: 1.28, filter: 'brightness(1.25) saturate(1.1) drop-shadow(0 0 10px rgba(255,215,110,.95))', duration: 1.1, ease: 'sine.inOut' })
-    .to(img, { scale: 1, filter: 'brightness(.92) saturate(.92) drop-shadow(0 0 0px rgba(255,215,110,0))', duration: 1.1, ease: 'sine.inOut' })
-    .to({}, { duration: .5 });
+  const b = balls.find(b => !b.found); if (!b) return;
+  current = b; layout();
+  b.el.style.visibility = 'visible';
+  light(b);
+  gsap.fromTo(b.el, { scale: 0 }, { scale: 1, duration: .8, ease: 'back.out(2.4)' });
+  gsap.set('#spotlight', { x: b.cx, y: b.cy + b.el.offsetWidth * .15 });
+  gsap.to('#spotlight', { opacity: 1, duration: .6, overwrite: true });
+  sparkle(W.x + b.cx, W.y + b.cy, 40, 'gold', 300);
+  armHint();
 }
+
+/* ============================ HIGHLIGHT SHADER ============================
+   one small WebGL canvas that follows the current ornament: turning light rays, a glow and a crisp gold outline that
+   follow the ornament's real shape, brighter colours, a lit rim and a glint passing over it */
+const aura = (() => {
+  const cv = document.createElement('canvas'); cv.id = 'aura';
+  const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true }); if (!gl) return null;
+  const VS = 'attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x,-a.y)*1.6;gl_Position=vec4(a,0.,1.);}';
+  // p is measured in ornament widths, (0,0) = middle of the picture, y down
+  const FS = `precision highp float;varying vec2 p;uniform sampler2D tex;uniform float t,asp,born;
+    vec4 orn(vec2 q){vec2 u=q/vec2(1.,asp)+.5;vec2 in2=step(vec2(0.),u)*step(u,vec2(1.));return texture2D(tex,clamp(u,0.,1.))*in2.x*in2.y;}
+    void main(){
+      vec2 c=p-vec2(0.,.147);float r=length(c),a=atan(c.y,c.x);          // c = from the centre of the round part
+      float outline=0.,glow=0.;
+      for(int i=0;i<20;i++){float k=float(i)*.31416;vec2 d=vec2(cos(k),sin(k));
+        outline=max(outline,orn(p+d*.035).a);
+        glow+=orn(p+d*.09).a*.45+orn(p+d*.18).a*.33+orn(p+d*.3).a*.22;}
+      glow/=20.;
+      float pulse=.5+.5*sin(t*3.);
+      float fall=pow(max(0.,1.-r/1.5),1.6);
+      float rays=pow(.5+.5*sin(a*8.+t*.9),3.)*.75+pow(.5+.5*sin(a*13.-t*1.3),4.)*.5;
+      vec3 gold=vec3(1.,.8,.36),pale=vec3(1.,.95,.78);
+      float lightA=clamp(fall*(.35+rays*.8)+glow*(.75+.35*pulse),0.,1.)*smoothstep(1.58,1.2,max(abs(p.x),abs(p.y)));
+      vec3 col=mix(gold,pale,clamp(glow*.8,0.,1.))*lightA;float al=lightA*.55;
+      col=mix(col,pale,outline);al=mix(al,1.,outline);                    // crisp outline
+      vec4 o=orn(p);
+      if(o.a>.003){
+        vec3 q=o.rgb/o.a;float g=dot(q,vec3(.3,.59,.11));
+        q=(mix(vec3(g),q,1.2)*1.22+.02);                                  // richer and brighter
+        q+=gold*smoothstep(.34,.5,r)*(.3+.25*pulse);                      // lit rim
+        float s=(c.x+c.y*.6)-(fract(t*.4)*3.4-1.7);
+        q+=vec3(1.,.97,.88)*smoothstep(.12,0.,abs(s))*.6;                 // glint
+        q+=vec3(1.)*pow(max(0.,1.-length(c-vec2(-.18,-.17))/.2),2.)*.5;   // glass highlight
+        col=mix(col,min(q,1.),o.a);al=mix(al,1.,o.a);
+      }
+      float f=1.+1.2*born;gl_FragColor=vec4(min(col*f,1.),min(al*f,1.));
+    }`;
+  const pr = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { console.warn('Highlight shader:', gl.getShaderInfoLog(sh)); return null; }
+    gl.attachShader(pr, sh);
+  }
+  gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const U = n => gl.getUniformLocation(pr, n), uT = U('t'), uAsp = U('asp'), uBorn = U('born');
+  let age = 0;
+  return {
+    cv,
+    show(img) {                  // throws if the picture can't be read (e.g. page opened straight from disk)
+      if (gl.isContextLost()) throw new Error('WebGL context lost');
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.uniform1f(uAsp, img.naturalHeight / img.naturalWidth); age = 0;
+    },
+    draw(dt) {
+      const n = Math.round(cv.offsetWidth * DPR); if (!n) return;
+      if (cv.width !== n) { cv.width = cv.height = n; gl.viewport(0, 0, n, n); }
+      age += dt; gl.uniform1f(uT, age); gl.uniform1f(uBorn, Math.exp(-age * 3)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+  };
+})();
+function light(b) {
+  try { aura.show(b.el.querySelector('img')); b.el.appendChild(aura.cv); b.el.classList.add('lit'); aura.draw(0); }
+  catch (e) { b.el.classList.add('plain'); }
+}
+function unlight(b) { b.el.classList.remove('lit', 'plain'); aura && aura.cv.remove(); }
+function drawAura(dt) { if (current && current.el.classList.contains('lit')) aura.draw(dt); }
+if (aura) aura.cv.addEventListener('webglcontextlost', () => { if (current) { unlight(current); current.el.classList.add('plain'); } });
+
 function breatheText() {
   gsap.to('#subText', { scale: 1.06, boxShadow: '0 0 34px rgba(255,205,100,.75)', duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
 }
 
-/* if nobody finds an ornament for a while, ring the next one */
-const HINT_AFTER = 8;          // seconds without a find before the hint ring appears
+/* if nobody taps the ornament for a while, it starts to bounce */
+const NEXT_AFTER = 1;          // seconds between finding one ornament and the next one appearing
+const HINT_AFTER = 8;          // seconds without a find before it bounces
 let hintCall = null;
-function clearHint() { document.querySelectorAll('.hint').forEach(h => h.remove()); }
 function armHint() {
-  hintCall && hintCall.kill(); clearHint();
-  if (state !== 'hunt') return;
-  hintCall = gsap.delayedCall(HINT_AFTER, () => {
-    const b = balls.find(b => !b.found); if (!b || state !== 'hunt') return;
-    const r = document.createElement('div'); r.className = 'hint'; b.el.appendChild(r);
-  });
+  hintCall && hintCall.kill();
+  hintCall = gsap.delayedCall(HINT_AFTER, () => { if (current) gsap.to(current.el, { scale: 1.3, duration: .4, yoyo: true, repeat: -1, ease: 'sine.inOut' }); });
 }
 
 function buildTray() {
@@ -463,12 +602,14 @@ function buildTray() {
 function updateCounter() { $('counter').textContent = `${found} / ${CONFIG.spots.length} ornaments found`; }
 
 function collect(b) {
-  if (state !== 'hunt' || b.found) return;
+  if (state !== 'hunt' || b.found || b !== current) return;
   audio.startMusic();
-  b.found = true; b.el.classList.add('found'); b.swing.kill(); clearHint(); armHint();
-  if (breathBall === b) { breathTl.kill(); gsap.set(b.el.querySelector('img'), { scale: 1, clearProps: 'filter' }); gsap.delayedCall(.8, breatheNext); }
+  b.found = true; b.el.classList.add('found'); b.swing.kill(); hintCall && hintCall.kill();
+  current = null; unlight(b); gsap.killTweensOf(b.el); gsap.set(b.el, { scale: 1 });
+  gsap.to('#spotlight', { opacity: 0, duration: .4, overwrite: true });
+  gsap.delayedCall(NEXT_AFTER, spawnNext);
+  audio.ornamentBells(found);
   const idx = found++, r = b.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  audio.collect(idx);
   sparkle(cx, cy, 36, 'gold', 280); sparkle(cx, cy, 14, 'red', 200);
   const slot = $('tray').children[idx], sr = slot.getBoundingClientRect();
   // pop, then fly in an arc down to its slot in the tray
@@ -496,7 +637,6 @@ function collect(b) {
 /* ============================ SEQUENCE ============================ */
 function revealSanta() {
   state = 'revealed';
-  audio.reveal();
   const m = $('mask').getBoundingClientRect();
   sparkle(m.left + m.width / 2, m.top + m.height / 2, 90, 'gold', 520);
   gsap.to('#mask', { autoAlpha: 0, scale: 1.25, duration: 1.2, ease: 'power2.out' });
@@ -515,7 +655,6 @@ function openGift() {
   F.forEach((src, i) => i && gsap.delayedCall(i * ms / 1000, () => { anim.src = src; }));
   const boxAt = () => toScreen(CONFIG.boxInGif.x, CONFIG.boxInGif.y);
   gsap.delayedCall(ms * 1.2 / 1000, () => {     // gift lid opens → light pours out
-    audio.magic();
     const p = boxAt();
     gsap.set('#boxGlow', { x: p.x, y: p.y, autoAlpha: 1 });
     gsap.fromTo('#boxGlow', { scale: .15, opacity: 0 }, { scale: .45, opacity: 1, duration: .6 });
@@ -526,80 +665,95 @@ function openGift() {
              { x: ex - rnd(.05, .12) * vw(), y: p.y - rnd(.35, .5) * vh() }, { x: ex, y: -60 }, rnd(1.3, 1.8), i * .16);
     }
   });
-  gsap.delayedCall(ms * 2 / 1000, goToSky);               // the camera starts tilting up while the GIF is still playing
+  gsap.delayedCall(ms * F.length / 1000, goToSky);        // the camera starts tilting up once the whole GIF has played
 }
 
 function goToSky() {
   state = 'sky';
-  const D = 3.4, C = { x: vw() / 2, y: vh() * .44 };
+  const D = 3.4;
   // the sky is glued to the top of the scene: its soft, fading bottom always overlaps the scene's own sky, so there is no seam
   const SOLID = .72 * 1.4 * vh();                  // height of the fully opaque part of the sky
   const glue = () => gsap.set('#sky', { y: W.y + gsap.getProperty('#world', 'y') - SOLID });
   gsap.set('#sky', { visibility: 'visible', opacity: 0 }); glue();
+  const PAN = .5;                                  // the camera starts moving here, and revealMusic is at musicStart at that very moment
+  audio.blendToReveal(PAN);
   const tl = gsap.timeline();
   tl.to('#boxGlow', { autoAlpha: 0, duration: .6 }, .4)
     .to('#sky', { opacity: 1, duration: .9, ease: 'sine.inOut' }, .3)
-    .to('#world', { y: SOLID - W.y, duration: D, ease: 'power2.inOut', onUpdate: glue }, .5)
-    .to(window, { duration: D, ease: 'power2.inOut', onUpdate() { scrollV = 260 * Math.sin(this.progress() * Math.PI); } }, .5);
+    .to('#world', { y: SOLID - W.y, duration: D, ease: 'power2.inOut', onUpdate: glue }, PAN);
   // light streaks keep rushing up past the camera as it rises
   for (let i = 0; i < 7; i++) tl.call(() => {
     const sx = rnd(.3, .6) * vw(), ex = sx + rnd(.15, .3) * vw();
     streak({ x: sx, y: vh() + 40 }, { x: sx + rnd(20, 80), y: vh() * .6 }, { x: ex - rnd(60, 140), y: vh() * .25 }, { x: ex, y: -60 }, rnd(.9, 1.3));
   }, null, .6 + i * .32);
-  // then they sweep in from below and meet in the middle of the sky
-  let arrived = 0;
-  for (let i = 0; i < 6; i++) tl.call(() => {
-    const side = i % 2 ? 1 : -1, sx = C.x + side * rnd(.08, .3) * vw();
-    streak({ x: sx, y: vh() + 40 }, { x: sx + side * rnd(40, 120), y: vh() * .75 }, { x: C.x + side * rnd(120, 260), y: C.y + rnd(40, 120) }, C, rnd(1.1, 1.4), 0, rnd(2.4, 3.6),
-      () => { sparkle(C.x, C.y, 10, 'gold', 120); if (++arrived === 1) { gsap.set('#boxGlow', { ...C, autoAlpha: 1 }); gsap.fromTo('#boxGlow', { scale: .1, opacity: 0 }, { scale: .55, opacity: 1, duration: .6 }); } });
-  }, null, D - .5 + i * .12);
-  tl.to('#boxGlow', { scale: .3, duration: .3, ease: 'power2.in' }, D + 1.35)
-    .call(burst, null, D + 1.6);
+  tl.call(reveal, null, D - .3);
 }
 
-function burst() {      // …and bursts open, revealing the programme name
-  audio.pop();
-  const p = { x: vw() / 2, y: vh() * .44 };
-  gsap.fromTo('#rays', { x: p.x, y: p.y, autoAlpha: 0, scale: .1 }, { autoAlpha: 1, scale: 1, duration: 1.4, ease: 'power2.out' });
-  gsap.to('#rays', { rotation: 360, duration: 40, repeat: -1, ease: 'none' });
-  gsap.to('#boxGlow', { scale: 2.6, duration: .8, ease: 'power2.out' });
-  sparkle(p.x, p.y, 140, 'gold', 600); sparkle(p.x, p.y, 60, 'cyan', 440);
-  gsap.timeline()
-    .fromTo('#flash', { autoAlpha: 0 }, { autoAlpha: .7, duration: .2, ease: 'power2.in' }, .2)
-    .to('#flash', { autoAlpha: 0, duration: 1 }, .4)
-    .call(launch, null, .35)
-    .to('#boxGlow', { scale: 1.6, opacity: .55, duration: 1.5 }, 1.3);
+/* ============================ FINAL REVEAL ============================
+   the big part of the music (0:45) is already playing → the heading appears → the ribbon opens → the name lands → the rest blooms around it */
+const HIT = 2.97;               // seconds from the start of the reveal until the name lands: on the strong beats of the music (0:50.6 and 0:51.4)
+$('logoUGC').innerHTML = UGC_BADGE;
+const lay = buildFinalCard($('card'), $('backdrop'), { heading: CONFIG.heading, subheading: CONFIG.subheading, lines: CONFIG.eventLines, tagline: CONFIG.tagline });
+function shake(amp, dur) {
+  const o = { k: 1 };
+  gsap.to(o, { k: 0, duration: dur, ease: 'power2.out', onUpdate: () => gsap.set('#card', { x: rnd(-1, 1) * amp * o.k, y: rnd(-1, 1) * amp * o.k }), onComplete: () => gsap.set('#card', { x: 0, y: 0 }) });
+}
+const onCard = (x, y) => { const r = $('card').getBoundingClientRect(); return { x: r.left + x / 1560 * r.width, y: r.top + y / 1170 * r.height, k: r.width / 1560 }; };
 
+function reveal() {
+  state = 'reveal';
+  gsap.set('#launch', { visibility: 'visible' });
+  const tl = gsap.timeline();
+  const show = (l, from, to, t) => tl.fromTo(lay[l], { opacity: 0, ...from }, { opacity: 1, ...to, immediateRender: false }, t);
+  tl.fromTo('#backdrop', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.6, ease: 'sine.inOut' }, 0)
+    .to('#help', { autoAlpha: 0, duration: .5 }, 0);
+  show('star', { scale: 0, rotation: -120 }, { scale: 1, rotation: 0, duration: 1.1, ease: 'back.out(1.8)' }, .5);
+  show('heading', { y: 40, scale: .9 }, { y: 0, scale: 1, duration: 1, ease: 'power3.out' }, .8);
+  show('hat', { y: -160, rotation: -25 }, { y: 0, rotation: 0, duration: .8, ease: 'bounce.out' }, 1.3);
+  show('divider', { scaleX: 0 }, { scaleX: 1, duration: .7, ease: 'power2.out' }, 1.5);
+  tl.fromTo('#logoUGC', { opacity: 0, x: -80 }, { opacity: 1, x: 0, duration: .9, ease: 'power3.out' }, 1.4)
+    .fromTo('#logoNaipunnya', { opacity: 0, x: 80 }, { opacity: 1, x: 0, duration: .9, ease: 'power3.out' }, 1.4);
+  // the ribbon opens from the middle, its tails slide out from behind
+  show('banner', { scaleX: .02 }, { scaleX: 1, duration: .6, ease: 'back.out(1.3)' }, HIT - .85);
+  show('tailL', { xPercent: 14, scaleX: .3 }, { xPercent: 0, scaleX: 1, duration: .5, ease: 'back.out(1.6)' }, HIT - .5);
+  show('tailR', { xPercent: -14, scaleX: .3 }, { xPercent: 0, scaleX: 1, duration: .5, ease: 'back.out(1.6)' }, HIT - .5);
+  // the name slams on, one line after the other
+  show('line1', { scale: 5, rotation: -5 }, { scale: 1, rotation: 0, duration: .3, ease: 'power3.in' }, HIT - .3);
+  tl.call(land, [800, 630, 700, false], HIT);
+  show('line2', { scale: 6, rotation: 5 }, { scale: 1, rotation: 0, duration: .3, ease: 'power3.in' }, HIT + .55);
+  tl.call(land, [795, 770, 860, true], HIT + .85);
+  show('pineL', { scale: 0, rotation: 30 }, { scale: 1, rotation: 0, duration: .9, ease: 'back.out(1.7)' }, HIT + .9);
+  show('pineR', { scale: 0, rotation: -30 }, { scale: 1, rotation: 0, duration: .9, ease: 'back.out(1.7)' }, HIT + .9);
+  show('pineLow', { scale: 0 }, { scale: 1, duration: .9, ease: 'back.out(1.5)' }, HIT + 1.1);
+  show('flower', { scale: 0, rotation: -140 }, { scale: 1, rotation: 0, duration: 1.1, ease: 'back.out(1.8)' }, HIT + 1.3);
+  // the script line is written from left to right
+  show('tag', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.6, ease: 'power1.inOut' }, HIT + 2);
 }
 
-function launch() {
-  state = 'launched';
-  audio.fanfare();
-  $('eyebrow').textContent = CONFIG.eyebrow; $('tagline').textContent = CONFIG.tagline; $('tagline').style.display = CONFIG.tagline ? '' : 'none';
-  const nameEl = $('eventName'); nameEl.innerHTML = '';
-  const chars = [];
-  CONFIG.eventName.split(' ').forEach((word, wi) => {      // words never break mid-word
-    if (wi) nameEl.appendChild(document.createTextNode(' '));
-    const w = document.createElement('span'); w.style.whiteSpace = 'nowrap'; nameEl.appendChild(w);
-    [...word].forEach(ch => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; w.appendChild(s); chars.push(s); });
-  });
-  gsap.set('#launch', { autoAlpha: 1 });
-  gsap.set(['#eyebrow', '#tagline', '#replay', ...chars], { autoAlpha: 0 });
-  const c = { x: vw() / 2, y: vh() * .44 };
-  // every letter flies out of the light to its place
-  chars.forEach((ch, i) => {
-    const b = ch.getBoundingClientRect(), dx = c.x - (b.left + b.width / 2), dy = c.y - (b.top + b.height / 2);
-    gsap.fromTo(ch, { x: dx, y: dy, scale: .1, rotation: rnd(-180, 180), autoAlpha: 0 },
-      { x: 0, y: 0, scale: 1, rotation: 0, autoAlpha: 1, duration: 1.3, delay: .2 + i * .055, ease: 'expo.out' });
-  });
-  const tEnd = .2 + chars.length * .055 + .6;
-  gsap.fromTo('#eyebrow', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd - .3 });
-  gsap.fromTo('#tagline', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd });
-  gsap.fromTo('#replay', { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, delay: tEnd + 1.5 });
-  gsap.fromTo(chars, { filter: 'brightness(1)' }, { filter: 'brightness(1.6)', duration: .35, stagger: .05, yoyo: true, repeat: 1, delay: tEnd + .4 });
-  snowBoost = 1.25;
-  for (let i = 0; i < 12; i++) setTimeout(firework, 900 + i * 450 + rnd(0, 200));
-  setInterval(() => { if (Math.random() < .55) firework(); }, 2800);
+function land(x, y, width, last) {          // a line of the name hits the ribbon: shake, short flash, sparks from its whole width
+  const p = onCard(x, y), half = width / 2 * p.k;
+  shake(last ? 24 : 14, last ? .9 : .5);
+  gsap.fromTo('#flash', { autoAlpha: last ? .4 : .2 }, { autoAlpha: 0, duration: last ? .8 : .4, ease: 'power2.out', overwrite: true });
+  for (let k = 0, n = last ? 170 : 90; k < n; k++) {
+    const u = rnd(-1, 1);
+    parts.push({ x: p.x + u * half, y: p.y + rnd(-50, 50) * p.k, vx: u * rnd(200, 900), vy: rnd(-620, 160), g: 520, drag: 1.5, age: 0, max: rnd(.6, 1.5), size: rnd(3, 9), spr: 'gold', flick: true });
+  }
+  if (last) celebrate();
+}
+
+function celebrate() {
+  state = 'launched'; snowBoost = 1.25;
+  [[.08, .3], [.92, .3], [.2, .12], [.8, .12], [.06, .65], [.94, .65]].forEach(([x, y], i) => gsap.delayedCall(i * .09, () => explode(x * vw(), y * vh(), FW_COLORS[i % FW_COLORS.length])));
+  [0, .7, 1.5].forEach((d, i) => gsap.delayedCall(d, () => { const n = [110, 70, 70][i]; confetti(-1, n); confetti(1, n); }));
+  for (let i = 0; i < 18; i++) gsap.delayedCall(.8 + i * .32 + rnd(0, .2), firework);
+  setInterval(() => { if (Math.random() < .75) firework(); }, 1800);
+  setInterval(() => { confetti(-1, 25); confetti(1, 25); }, 7000);
+  // the card stays alive: the star twinkles, branches sway, glints run over the gold
+  gsap.to('#card', { scale: 1.015, duration: 2, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: 4 });
+  gsap.to(lay.star, { scale: 1.16, duration: .9, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: 1 });
+  gsap.to(lay.pineL, { rotation: 1.6, duration: 2.4, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: 3 });
+  gsap.to(lay.pineR, { rotation: -1.6, duration: 2.6, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: 3 });
+  setInterval(() => { const p = Math.random() < .7 ? onCard(rnd(390, 1210), rnd(540, 830)) : onCard(rnd(420, 1230), rnd(250, 400)); sparkle(p.x, p.y, 7, 'gold', 90); }, 450);
 }
 
 /* ============================ WIRING ============================ */
@@ -607,31 +761,87 @@ $('titleText').textContent = CONFIG.title;
 $('subText').textContent = CONFIG.subtitle;
 $('scene').src = CONFIG.scene;
 $('sky').querySelector('img').src = CONFIG.sky;
-CONFIG.openFrames.forEach(s => { const i = new Image(); i.src = s; });     // preload the GIF frames
 addEventListener('pointerdown', () => { audio.unlock(); audio.startMusic(); });
-$('replay').addEventListener('pointerdown', e => e.stopPropagation());
-$('replay').addEventListener('click', () => location.reload());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'm') $('muteBtn').click();
+  if (state === 'intro') { if (k === 'enter' || k === ' ') { e.preventDefault(); startShow(); } return; }
   if ((k === 'enter' || k === ' ') && state === 'hunt') {
     e.preventDefault(); audio.unlock(); audio.startMusic();
-    const b = balls.find(b => !b.found); b && collect(b);
+    current && collect(current);
   }
 });
 addEventListener('resize', () => {
   sizeCanvases();
-  if (state === 'hunt' || state === 'revealed' || state === 'opening') layout();
+  if (['intro', 'hunt', 'revealed', 'opening'].includes(state)) layout();
 });
 
 buildMask(); buildTray(); layout(); sizeCanvases();
 requestAnimationFrame(frame);
-// entrance
-gsap.from('#titleText', { y: -40, autoAlpha: 0, duration: 1.2, ease: 'back.out(1.6)' });
-gsap.from('#subText', { y: 20, autoAlpha: 0, duration: .9, delay: .5 });
-gsap.from('#tray .slot', { y: 40, autoAlpha: 0, duration: .6, stagger: .08, delay: .8, ease: 'back.out(2)' });
-gsap.from('.ball', { scale: 0, duration: .6, stagger: .12, delay: 1, ease: 'back.out(2)' });
-gsap.delayedCall(2.2, () => { breatheNext(); breatheText(); armHint(); });
+
+/* ============================ START SCREEN ============================ */
+// load every image the show needs while a progress bar fills, then offer the start button
+let ready = false;
+$('loaderTitle').textContent = CONFIG.title;
+$('startBtn').textContent = CONFIG.startButton;
+$('loaderBg').style.backgroundImage = `url("${CONFIG.scene}")`;
+gsap.fromTo('#loaderOrn', { rotation: -7 }, { rotation: 7, duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+function setProgress(p) {
+  $('loadBar').style.width = Math.round(p * 100) + '%';
+  $('loadMsg').textContent = `${CONFIG.loadingText} ${Math.round(p * 100)}%`;
+}
+function preload() {
+  const urls = [CONFIG.scene, CONFIG.sky, ...CONFIG.balls, ...CONFIG.openFrames];
+  const total = urls.length + audio.files.length;
+  let done = 0; setProgress(0);
+  return Promise.all(urls.map(u => new Promise(res => {
+    const img = new Image();
+    img.onload = img.onerror = () => {
+      setProgress(++done / total);
+      if (u === CONFIG.scene) $('loaderBg').style.opacity = 1;    // the scene glows softly behind the start screen
+      res();
+    };
+    img.src = u;
+  })).concat(audio.files.map(f => f.then(() => setProgress(++done / total)))));
+}
+const minShow = new Promise(r => setTimeout(r, 1200));              // no flash on a fast connection
+const giveUp  = new Promise(r => setTimeout(r, 15000));             // never get stuck on a slow one
+Promise.race([Promise.all([preload(), document.fonts.ready, minShow]), giveUp]).then(showStart);
+
+function showStart() {
+  if (ready) return; ready = true; setProgress(1);
+  gsap.to('#loadWrap', { autoAlpha: 0, duration: .4, onComplete: () => {
+    $('loadWrap').style.display = 'none';
+    const btn = $('startBtn'); btn.style.display = 'inline-block';
+    gsap.fromTo(btn, { scale: .3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: .7, ease: 'back.out(2.2)' });
+    gsap.to(btn, { scale: 1.06, duration: 1.1, yoyo: true, repeat: -1, ease: 'sine.inOut', delay: .7 });
+    const r = btn.getBoundingClientRect(); sparkle(r.left + r.width / 2, r.top + r.height / 2, 30, 'gold', 220);
+  } });
+}
+
+function startShow() {
+  if (!ready || state !== 'intro') return;
+  state = 'hunt';
+  audio.unlock(); audio.startMusic();
+  const btn = $('startBtn'), r = btn.getBoundingClientRect();
+  sparkle(r.left + r.width / 2, r.top + r.height / 2, 60, 'gold', 380);
+  gsap.killTweensOf(btn);
+  gsap.to(btn, { scale: 1.15, duration: .15, yoyo: true, repeat: 1 });
+  gsap.to('#loader', { autoAlpha: 0, scale: 1.04, duration: 1, delay: .25, ease: 'power2.inOut',
+    onComplete: () => { $('loader').remove(); document.body.classList.remove('intro'); } });
+  entrance();
+}
+$('startBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('startBtn').addEventListener('click', startShow);
+
+// the hunt screen's entrance (plays as the start screen fades away)
+function entrance() {
+  gsap.from('#titleText', { y: -40, autoAlpha: 0, duration: 1.2, delay: .4, ease: 'back.out(1.6)' });
+  gsap.from('#subText', { y: 20, autoAlpha: 0, duration: .9, delay: .9 });
+  gsap.from('#tray .slot', { y: 40, autoAlpha: 0, duration: .6, stagger: .08, delay: 1.2, ease: 'back.out(2)' });
+  gsap.delayedCall(1.8, spawnNext);
+  gsap.delayedCall(2.6, breatheText);
+}
 </script>
 </body>
 </html>
