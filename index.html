@@ -3,480 +3,635 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Grand Inauguration — Interactive POC</title>
+<title>Santa's Magical Gift Opening — Interactive Inauguration</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script type="importmap">
-{ "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-} }
-</script>
 <style>
-:root{--gold:#f5c96a;--gold2:#b8862b;--red:#c8102e}
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;overflow:hidden;background:#07050a;font-family:Inter,system-ui,sans-serif;color:#fff;
+html,body{height:100%;overflow:hidden;background:#06112e;font-family:Nunito,system-ui,sans-serif;color:#fff;
   user-select:none;-webkit-user-select:none;touch-action:none}
-body.armed{cursor:none}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+img{display:block;-webkit-user-drag:none;user-select:none}
 
-/* ---------- Curtains ---------- */
-.curtain{position:fixed;top:0;bottom:0;width:50.5%;z-index:5;
-  background:
-    linear-gradient(180deg,rgba(0,0,0,.55),transparent 20%,transparent 70%,rgba(0,0,0,.65)),
-    repeating-linear-gradient(90deg,#4a040d 0,#7a0a18 2.2%,#b3192c 4%,#d42a3e 4.6%,#8e0f1f 6.5%,#4a040d 8.5%);
-  box-shadow:inset 0 0 140px rgba(0,0,0,.75)}
-.curtain.left{left:0;transform-origin:0% 50%}
-.curtain.right{right:0;transform-origin:100% 50%}
-.curtain::after{content:"";position:absolute;top:0;bottom:0;width:18px;background:linear-gradient(90deg,#f7dc8b,#b8862b,#f5c96a)}
-.curtain.left::after{right:0}.curtain.right::after{left:0}
-.valance{position:fixed;top:0;left:0;right:0;height:12vh;z-index:6;
-  background:linear-gradient(180deg,rgba(0,0,0,.4),transparent),repeating-linear-gradient(90deg,#6d0914 0,#a3162a 1.6%,#6d0914 3.2%);
-  box-shadow:0 12px 30px rgba(0,0,0,.7)}
-.valance::after{content:"";position:absolute;left:0;right:0;bottom:-16px;height:16px;
-  background:repeating-linear-gradient(90deg,var(--gold) 0 3px,var(--gold2) 3px 6px);
-  -webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
-#spot{position:fixed;inset:0;z-index:7;pointer-events:none;mix-blend-mode:screen;
-  background:radial-gradient(circle 280px at var(--mx,50%) var(--my,45%),rgba(255,214,140,.28),transparent 70%)}
-#preTitle{position:fixed;top:30%;left:0;right:0;text-align:center;z-index:8;font-family:Cinzel,serif;
-  color:var(--gold);letter-spacing:.35em;font-size:clamp(14px,1.8vw,22px);text-shadow:0 2px 12px rgba(0,0,0,.8)}
-#preTitle b{display:block;font-size:clamp(28px,4.5vw,60px);letter-spacing:.12em;margin-top:.3em;
-  background:linear-gradient(180deg,#fff3c4,#f5c96a 45%,#9b6a1c);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* ---------- the scene "world" (cover-fitted to the screen) ---------- */
+#world{position:fixed;left:0;top:0;z-index:1;transform-origin:0 0;overflow:hidden}
+#world > img.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#anim{visibility:hidden}
 
-/* ---------- Ribbon ---------- */
-#ribbonWrap{position:fixed;left:0;right:0;top:58%;height:60px;margin-top:-30px;z-index:9}
-.rib{position:absolute;top:0;height:100%;
-  background:linear-gradient(180deg,#5c0612 0%,#c8102e 18%,#ff6b7d 34%,#e0263f 48%,#a50c22 72%,#5c0612 100%);
-  box-shadow:inset 0 4px 0 var(--gold),inset 0 -4px 0 var(--gold),0 10px 22px rgba(0,0,0,.55)}
-#ribL{left:0;transform-origin:0% 50%}
-#ribR{transform-origin:100% 50%}
-#bow{position:absolute;left:50%;top:-31px;width:170px;margin-left:-85px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.5))}
-#hint{position:fixed;top:calc(58% + 70px);left:0;right:0;text-align:center;z-index:9;color:#ffe6b0;
-  font-size:clamp(13px,1.4vw,17px);letter-spacing:.08em;text-shadow:0 2px 8px #000}
-#hint small{display:block;opacity:.55;margin-top:6px;font-size:.8em}
-.spark{position:fixed;width:6px;height:6px;border-radius:50%;background:#fff3c4;box-shadow:0 0 10px 3px #f5c96a;z-index:12;pointer-events:none}
+/* frosty snow mask hiding Santa + gift */
+#mask{position:absolute;pointer-events:none}
+#frost{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 45%,rgba(236,246,255,.92) 0%,rgba(214,234,255,.82) 45%,rgba(200,225,255,0) 72%);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  -webkit-mask:radial-gradient(ellipse,#000 52%,transparent 71%);mask:radial-gradient(ellipse,#000 52%,transparent 71%)}
+.puff{position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 42% 38%,rgba(255,255,255,.98) 0%,rgba(244,249,255,.9) 22%,rgba(215,232,252,.55) 46%,rgba(205,225,250,0) 70%)}
+#maskQ{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:'Mountains of Christmas',cursive;font-weight:700;
+  color:#fff;font-size:clamp(34px,5vw,80px);text-shadow:0 0 18px rgba(120,190,255,.9),0 3px 0 #b3192c}
 
-/* ---------- Scissors cursor ---------- */
-#cursor{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}
-#cursor svg{position:absolute;left:-75px;top:-31px;width:110px;overflow:visible;transform:rotate(90deg);transform-origin:75px 31px;
-  filter:drop-shadow(0 6px 6px rgba(0,0,0,.6))}
+/* hidden ornaments */
+.ball{position:absolute;cursor:pointer;transform-origin:50% 4%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.ball img{position:relative;width:100%;height:auto;pointer-events:none;transform-origin:50% 55%;filter:brightness(.92) saturate(.92)}  /* blend into the painting */
+/* soft golden halo behind every ornament, gently pulsing (each at its own rhythm) */
+.ball::before{content:"";position:absolute;left:-45%;top:-25%;width:190%;height:170%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 58%,rgba(255,236,170,.75) 0%,rgba(255,200,90,.35) 30%,rgba(255,180,60,0) 62%);
+  animation:halo 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes halo{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+/* hint ring shown around an ornament when nobody has found one for a while */
+.hint{position:absolute;left:50%;top:58%;width:260%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  border:3px solid #ffe08a;box-shadow:0 0 16px rgba(255,210,100,.9),inset 0 0 12px rgba(255,210,100,.6);
+  transform:translate(-50%,-50%);animation:hintPing 1.3s ease-out infinite}
+@keyframes hintPing{0%{transform:translate(-50%,-50%) scale(1.4);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-50%) scale(.75);opacity:0}}
+.ball::after{content:"";position:absolute;left:-80%;top:-50%;width:260%;height:220%;border-radius:50%}  /* generous tap area */
+.ball.found{pointer-events:none}
 
-/* ---------- Title reveal ---------- */
-#titleBlock{position:fixed;left:0;right:0;bottom:9%;text-align:center;z-index:4;pointer-events:none}
-.eyebrow{font-family:Cinzel,serif;color:#f5d28a;letter-spacing:.5em;font-size:clamp(11px,1.2vw,15px);margin-bottom:.6em}
-.title{font-family:Cinzel,serif;font-weight:900;font-size:clamp(26px,5.4vw,96px);letter-spacing:.05em;line-height:1;perspective:700px;
-  filter:drop-shadow(0 4px 22px rgba(245,201,106,.35))}
-.title .ch{display:inline-block;background:linear-gradient(180deg,#fffbe8 0%,#f7dc8b 35%,#d9a441 60%,#8a5a12 100%);
+/* ---------- sky (above the world, revealed by the camera tilt) ---------- */
+/* the sky is taller than the screen and its lower part fades out, so it melts into the scene's sky while the camera tilts */
+#sky{position:fixed;left:0;top:0;width:100%;height:140vh;z-index:2;visibility:hidden;
+  -webkit-mask:linear-gradient(180deg,#000 0%,#000 72%,rgba(0,0,0,.6) 84%,transparent 100%);
+          mask:linear-gradient(180deg,#000 0%,#000 72%,rgba(0,0,0,.6) 84%,transparent 100%)}
+#sky img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+
+#boxGlow{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;z-index:3;border-radius:50%;pointer-events:none;
+  visibility:hidden;mix-blend-mode:screen;
+  background:radial-gradient(circle,rgba(255,248,220,.95) 0%,rgba(255,210,110,.5) 26%,rgba(255,170,60,.12) 50%,transparent 68%)}
+#rays{position:fixed;left:0;top:0;width:1500px;height:1500px;margin:-750px 0 0 -750px;z-index:3;pointer-events:none;visibility:hidden;
+  mix-blend-mode:screen;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,232,170,.32) 0deg 5deg,transparent 5deg 15deg);
+  -webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%)}
+
+#snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#snow{z-index:5}#fx{z-index:6}
+#flash{position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff8e6;visibility:hidden}
+
+/* ---------- UI ---------- */
+.ui{position:fixed;left:0;right:0;text-align:center;z-index:8;pointer-events:none}
+.xmas{font-family:'Mountains of Christmas',cursive;font-weight:700}
+#title{top:3.5%}
+#title h1{font-size:clamp(30px,4.4vw,72px);line-height:1;color:#fff;
+  text-shadow:0 3px 0 #b3192c,0 0 26px rgba(255,210,120,.45),0 8px 22px rgba(5,15,50,.8)}
+#title p{display:inline-block;margin-top:.6em;padding:.45em 1.3em;border-radius:40px;font-weight:800;font-size:clamp(15px,1.6vw,24px);color:#fff;
+  background:rgba(8,22,60,.62);border:1.5px solid rgba(255,215,120,.65);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  text-shadow:0 2px 6px rgba(0,0,0,.8);box-shadow:0 0 18px rgba(255,200,90,.35)}
+#tray{bottom:3%;display:flex;justify-content:center;gap:clamp(8px,1.2vw,16px)}
+#tray .slot{width:clamp(40px,4vw,62px);height:clamp(48px,4.8vw,74px);border-radius:14px;display:grid;place-items:center;
+  background:rgba(10,30,70,.42);border:2px dashed rgba(255,255,255,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#tray .slot img{width:78%;opacity:.18;filter:grayscale(1) brightness(2)}
+#tray .slot.on{border:2px solid #ffd76a;box-shadow:0 0 18px rgba(255,205,90,.7)}
+#tray .slot.on img{opacity:1;filter:none}
+#counter{bottom:calc(3% + clamp(56px,5.6vw,86px));font-weight:800;letter-spacing:.2em;font-size:clamp(11px,1vw,14px);text-transform:uppercase;
+  text-shadow:0 2px 8px #000}
+
+#launch{top:50%;transform:translateY(-50%);visibility:hidden}
+#launch .eyebrow{font-size:clamp(22px,2.8vw,44px);color:#ffd76a;text-shadow:0 0 18px rgba(255,200,80,.6),0 3px 10px rgba(0,0,0,.5)}
+#eventName{font-family:Cinzel,serif;font-weight:900;font-size:clamp(30px,6vw,108px);padding:0 4vw;letter-spacing:.04em;line-height:1.08;
+  filter:drop-shadow(0 0 22px rgba(255,215,120,.6)) drop-shadow(0 4px 6px rgba(0,10,40,.7))}
+#eventName .ch{display:inline-block;background:linear-gradient(180deg,#fffdf2 0%,#ffe9a8 38%,#f2b840 64%,#a86d12 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{margin-top:.9em;font-weight:300;letter-spacing:.3em;text-transform:uppercase;font-size:clamp(11px,1.3vw,16px);color:#f3e3c3}
-.date{margin-top:.6em;font-family:Cinzel,serif;color:var(--gold);letter-spacing:.4em;font-size:clamp(11px,1.1vw,14px)}
-#replay{margin-top:1.6em;pointer-events:auto;cursor:pointer;background:transparent;color:var(--gold);border:1px solid rgba(245,201,106,.6);
-  font:600 13px Inter,sans-serif;letter-spacing:.2em;padding:.8em 1.6em;border-radius:40px;text-transform:uppercase;transition:background .3s}
-#replay:hover{background:rgba(245,201,106,.12)}
-.hidden-init{visibility:hidden;opacity:0}
-#mute{position:fixed;top:14px;right:16px;z-index:40;background:rgba(0,0,0,.35);border:1px solid rgba(245,201,106,.4);color:var(--gold);
-  width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px}
-#credit{position:fixed;left:14px;bottom:10px;z-index:40;font-size:11px;opacity:.35;letter-spacing:.05em}
+#launch .tag{margin-top:.8em;font-weight:700;letter-spacing:.28em;text-transform:uppercase;font-size:clamp(11px,1.2vw,17px);color:#e9f3ff;
+  text-shadow:0 2px 8px rgba(0,10,40,.9)}
+#replay{pointer-events:auto;margin-top:1.6em;cursor:pointer;background:rgba(255,255,255,.1);color:#fff;
+  border:1.5px solid rgba(255,255,255,.65);border-radius:40px;padding:.7em 1.6em;font:800 13px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+
+#controls{position:fixed;top:14px;right:16px;z-index:10}
+#controls button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(10,30,70,.35);
+  color:#fff;font-size:17px;cursor:pointer;backdrop-filter:blur(4px)}
+#help{position:fixed;left:14px;bottom:10px;z-index:10;font-size:11px;opacity:.5;letter-spacing:.04em;text-shadow:0 1px 4px #000}
 </style>
 </head>
-<body class="armed">
-<canvas id="gl"></canvas>
+<body>
+<div id="sky"><img src="assets/sky.jpg" alt=""></div>
+<div id="world">
+  <img class="layer" id="scene" alt="Snowy cabin, Christmas tree and Santa">
+  <img class="layer" id="anim" alt="">
+  <div id="mask"><div id="frost"></div><div id="maskQ">?</div></div>
+</div>
+<div id="rays"></div>
+<div id="boxGlow"></div>
+<canvas id="snow"></canvas>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
 
-<div id="titleBlock">
-  <div class="eyebrow hidden-init" id="eyebrow">WELCOME TO THE</div>
-  <h1 class="title" id="title"></h1>
-  <div class="sub hidden-init" id="sub"></div>
-  <div class="date hidden-init" id="date"></div>
-  <button id="replay" class="hidden-init">↺ Replay ceremony</button>
+<div id="title" class="ui">
+  <h1 class="xmas" id="titleText"></h1>
+  <p id="subText"></p>
+</div>
+<div id="counter" class="ui"></div>
+<div id="tray" class="ui"></div>
+<div id="launch" class="ui">
+  <div class="eyebrow xmas" id="eyebrow"></div>
+  <div id="eventName"></div>
+  <div class="tag" id="tagline"></div>
+  <button id="replay">↺ Replay</button>
 </div>
 
-<div class="curtain left" id="curL"></div>
-<div class="curtain right" id="curR"></div>
-<div class="valance" id="valance"></div>
-<div id="spot"></div>
-<div id="preTitle">YOU ARE INVITED TO THE<b>OPENING CEREMONY</b></div>
+<div id="controls"><button id="muteBtn" title="Music & sound (M)">♪</button></div>
+<div id="help">Presenter keys · Enter = find next ornament · M = sound</div>
 
-<div id="ribbonWrap">
-  <div class="rib" id="ribL"></div>
-  <div class="rib" id="ribR"></div>
-  <svg id="bow" viewBox="0 0 200 160">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ff7586"/><stop offset=".5" stop-color="#c8102e"/><stop offset="1" stop-color="#5c0612"/>
-      </linearGradient>
-      <radialGradient id="kg"><stop offset="0" stop-color="#fff3c4"/><stop offset=".6" stop-color="#f5c96a"/><stop offset="1" stop-color="#8a5a12"/></radialGradient>
-    </defs>
-    <path d="M95 80 L58 152 L76 142 L86 158 L104 84Z" fill="url(#bg)" stroke="#f5c96a" stroke-width="2.5"/>
-    <path d="M105 80 L142 152 L124 142 L114 158 L96 84Z" fill="url(#bg)" stroke="#f5c96a" stroke-width="2.5"/>
-    <path d="M100 70 C60 8,4 20,14 60 C22 96,70 90,100 70Z" fill="url(#bg)" stroke="#f5c96a" stroke-width="3"/>
-    <path d="M100 70 C140 8,196 20,186 60 C178 96,130 90,100 70Z" fill="url(#bg)" stroke="#f5c96a" stroke-width="3"/>
-    <ellipse cx="100" cy="72" rx="19" ry="17" fill="url(#kg)" stroke="#8a5a12" stroke-width="2"/>
-  </svg>
-</div>
-<div id="hint">✂ &nbsp;Swipe across the ribbon — or tap it — to inaugurate<small>Press Enter on keyboard</small></div>
-
-<div id="cursor">
-  <svg viewBox="-60 -40 140 80">
-    <g id="bladeB">
-      <path d="M0 -2 L72 3 L70 6 L0 5Z" fill="#dfe3ea" stroke="#7d8591" stroke-width="1"/>
-      <path d="M0 2 L-22 12" stroke="#f5c96a" stroke-width="7" stroke-linecap="round"/>
-      <circle cx="-36" cy="16" r="13" fill="none" stroke="#f5c96a" stroke-width="7"/>
-    </g>
-    <g id="bladeA">
-      <path d="M0 2 L72 -3 L70 -6 L0 -5Z" fill="#f4f6fa" stroke="#7d8591" stroke-width="1"/>
-      <path d="M0 -2 L-22 -12" stroke="#f5c96a" stroke-width="7" stroke-linecap="round"/>
-      <circle cx="-36" cy="-16" r="13" fill="none" stroke="#f5c96a" stroke-width="7"/>
-    </g>
-    <circle r="4.5" fill="#8a5a12" stroke="#fff3c4" stroke-width="1.5"/>
-  </svg>
-</div>
-
-<button id="mute" title="Sound on/off">♪</button>
-<div id="credit">POC · GSAP + Three.js + WebAudio</div>
-
-<script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-
-/* ======================= CONFIG — edit me ======================= */
+<script>
+/* ============================ CONFIG — edit for your event ============================ */
 const CONFIG = {
-  title: 'GRAND INAUGURATION',
-  subtitle: 'A ceremony of new beginnings',
-  date: '18 · 12 · 2026',
+  title:     "Santa's Magical Gift Opening",
+  subtitle:  '✨ Find the 6 hidden ornaments to reveal Santa’s surprise! ✨',
+  foundText: 'Santa is here! ✨',
+  eyebrow:   '✦ Officially Launching ✦',
+  eventName: 'EMMANO FIESTA 2026',
+  tagline:   '',                                  // optional line under the name (leave empty to hide)
+  scene: 'assets/scene.jpg',
+  sky:   'assets/sky.jpg',
+  balls: ['assets/ball1.png', 'assets/ball2.png'],             // the two ornament types
+  openFrames: ['assets/open0.jpg', 'assets/open1.jpg', 'assets/open2.jpg', 'assets/open3.jpg'],  // the gift-opening GIF, frame by frame
+  frameMs: 700,                                                  // GIF frame time
+  // hiding spots inside the scene image (0–1 of width / height) and which ornament type
+  spots: [
+    { x: .818, y: .242, t: 0, s: .015 },   // Christmas tree, near the top
+    { x: .764, y: .420, t: 1, s: .017 },   // Christmas tree, left middle
+    { x: .847, y: .586, t: 0, s: .019 },   // Christmas tree, lower right
+    { x: .741, y: .675, t: 1, s: .020 },   // among the presents
+    { x: .544, y: .693, t: 0, s: .019 },   // by the porch bushes
+    { x: .187, y: .684, t: 1, s: .022 },   // in the snow by the left fence
+  ],
+  // s = ornament width as a share of the scene width (sized to match the decorations around it)
+  santa: { x: .335, y: .675, w: .23, h: .50 }, // the masked area (Santa + gift) in the scene image
+  boxInGif: { x: .401, y: .528 },              // where the gift opens in the GIF frames
 };
 
 const $ = id => document.getElementById(id);
-const W = () => innerWidth, H = () => innerHeight;
+const vw = () => innerWidth, vh = () => innerHeight;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const IMG_A = 1672 / 941;
+let state = 'hunt';   // hunt → revealed → opening → sky → launched
+let found = 0;
 
-/* ======================= Sound (synthesised, no assets) ======================= */
-const sfx = (() => {
-  let ctx, master, muted = false;
-  const ac = () => {
-    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = .6; master.connect(ctx.destination); }
+/* ============================ AUDIO (all synthesised) ============================ */
+const audio = (() => {
+  let ctx, master, music, on = true, started = false, nextT = 0;
+  const SEMI = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  const hz = n => 440 * Math.pow(2, (SEMI[n[0]] + (+n.slice(-1) - 4) * 12) / 12);
+  function ac() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = .75; master.connect(ctx.destination);
+      music = ctx.createGain(); music.gain.value = .3; music.connect(master);
+    }
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
-  };
-  function noise(dur, type, freq, vol, when = 0) {
-    const c = ac(), b = c.createBuffer(1, c.sampleRate * dur, c.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-    const s = c.createBufferSource(); s.buffer = b;
-    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq;
-    const g = c.createGain(); g.gain.value = vol;
-    s.connect(f).connect(g).connect(master); s.start(c.currentTime + when);
   }
-  function tone(freq, when, dur, type = 'triangle', vol = .12) {
-    const c = ac(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + when;
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g).connect(master); o.start(t); o.stop(t + dur + .05);
+  function bellAt(f, t, dur = 1.4, vol = .15, dest = master) {
+    [[1, 1], [2, .32], [3.01, .1]].forEach(([m, v]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .006);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur / m);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .1);
+    });
+  }
+  const bell = (f, when = 0, dur, vol) => { ac(); bellAt(f, ctx.currentTime + when, dur, vol); };
+  function whoosh(dur = 2.2, up = true) {
+    ac(); const t = ctx.currentTime, b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(); s.buffer = b;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(up ? 300 : 3000, t); f.frequency.exponentialRampToValueAtTime(up ? 4000 : 400, t + dur * .8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(f).connect(g).connect(master); s.start(t);
+  }
+  // "Jingle Bells" (public domain) as a music-box loop
+  const SONG = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
+    ['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
+  const BASS = ['C3','C3','C3','C3','F3','C3','D3','G3','C3','C3','C3','C3','F3','C3','G3','C3'];
+  function loop() {
+    const beat = .34; let t = nextT;
+    SONG.forEach(([n, b]) => { bellAt(hz(n), t, 1.3, .13, music); t += b * beat; });
+    BASS.forEach((n, i) => { bellAt(hz(n), nextT + i * 4 * beat, 2.2, .1, music); bellAt(hz(n) * 1.5, nextT + (i * 4 + 2) * beat, 1.6, .05, music); });
+    nextT += 66 * beat;
+    setTimeout(loop, (nextT - ctx.currentTime - 1) * 1000);
   }
   return {
     unlock: ac,
-    snip() { if (muted) return; noise(.07, 'highpass', 4000, .9); noise(.05, 'highpass', 6500, .6, .07); },
+    startMusic() { ac(); if (started) return; started = true; nextT = ctx.currentTime + .15; loop(); },
+    toggle() { ac(); on = !on; master.gain.setTargetAtTime(on ? .75 : 0, ctx.currentTime, .05); return on; },
+    collect(i) { const n = [1046.5, 1174.7, 1318.5, 1568, 2093]; const f = n[i % n.length] * (i >= n.length ? 2 : 1); bell(f, 0, 1.6, .2); bell(f * 1.5, .07, 1, .07); bell(f * 2, .14, .8, .04); },
+    reveal() { [1046.5, 1318.5, 1568, 2093, 2637].forEach((f, i) => bell(f, i * .11, 1.8, .16)); },
+    magic() { whoosh(3.2); for (let i = 0; i < 50; i++) bell(rnd(1400, 4200), rnd(0, 3), .5, .04); },
+    pop() { bell(523.25, 0, 1.2, .16); bell(784, .05, 1.2, .1); whoosh(1.2, false); },
     fanfare() {
-      if (muted) return;
-      [392, 523.25, 659.25, 783.99].forEach((f, i) => { tone(f, i * .13, .5, 'triangle', .12); tone(f * 2, i * .13, .4, 'sine', .04); });
-      [523.25, 659.25, 783.99, 1046.5].forEach(f => { tone(f, .6, 2.8, 'triangle', .08); tone(f * 1.004, .6, 2.8, 'sawtooth', .012); });
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { bell(f, i * .09, 2.6, .14); bell(f / 2, i * .09, 2.6, .06); });
+      [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, .7 + i * .16, 2.2, .1));
     },
-    pop() {
-      if (muted) return;
-      noise(.25, 'lowpass', 900, 1.2); noise(.25, 'lowpass', 900, 1, .12);
-      for (let i = 0; i < 16; i++) tone(1800 + Math.random() * 2400, .2 + Math.random() * 1.6, .35, 'sine', .025);
-    },
-    toggle() { muted = !muted; return muted; }
+    boom() { bell(rnd(180, 260), 0, .6, .12); for (let i = 0; i < 5; i++) bell(rnd(2000, 4000), rnd(.05, .5), .3, .03); },
   };
 })();
-$('mute').onclick = e => { e.stopPropagation(); e.currentTarget.style.opacity = sfx.toggle() ? .35 : 1; };
+$('muteBtn').onclick = e => { e.stopPropagation(); e.currentTarget.style.opacity = audio.toggle() ? 1 : .4; };
 
-/* ======================= Three.js stage ======================= */
-const stage = (() => {
-  const canvas = $('gl');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x07050a);
-  scene.fog = new THREE.Fog(0x07050a, 9, 24);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-
-  const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
-  const camState = { z: 12, y: .8 };
-  const look = new THREE.Vector3(0, .5, 0);
-
-  // Lights
-  scene.add(new THREE.AmbientLight(0xffffff, .08));
-  const spots = [-4.5, 4.5].map(x => {
-    const s = new THREE.SpotLight(0xffe0a8, 0, 30, .38, .6, 1.2);
-    s.position.set(x, 7, 4); s.target.position.set(0, 1, 0);
-    scene.add(s, s.target); return s;
-  });
-
-  // Visible light beams
-  const beamMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uOpacity: { value: 0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform float uOpacity; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-      void main(){ float edge=pow(abs(dot(vN,vV)),1.5); float a=pow(vUv.y,1.6)*edge*uOpacity; gl_FragColor=vec4(1.,.86,.6,a); }`
-  });
-  const beams = [-4.5, 4.5].map(x => {
-    const g = new THREE.ConeGeometry(2.2, 10, 48, 1, true);
-    g.translate(0, -5, 0);
-    const m = new THREE.Mesh(g, beamMat);
-    m.position.set(x, 7, 2); m.rotation.z = x < 0 ? .45 : -.45;
-    scene.add(m); return m;
-  });
-
-  // Floor
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 64),
-    new THREE.MeshStandardMaterial({ color: 0x140a0c, roughness: .35, metalness: .6 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -2.2; scene.add(floor);
-
-  // Emblem: gold star inside orbiting rings
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffc860, metalness: 1, roughness: .2 });
-  const emblem = new THREE.Group(); emblem.position.y = 1.15; scene.add(emblem);
-  const spinner = new THREE.Group(); emblem.add(spinner);
-  const star = (() => {
-    const s = new THREE.Shape(), n = 5, R = .9, r = .4;
-    for (let i = 0; i < n * 2; i++) {
-      const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, rad = i % 2 ? r : R;
-      i ? s.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : s.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-    }
-    const g = new THREE.ExtrudeGeometry(s, { depth: .22, bevelEnabled: true, bevelThickness: .12, bevelSize: .08, bevelSegments: 4 });
-    g.center(); return new THREE.Mesh(g, gold);
-  })();
-  spinner.add(star);
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.55, .07, 24, 200), gold);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.9, .022, 16, 200), gold);
-  const beads = new THREE.Group();
-  for (let i = 0; i < 16; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(.06, 16, 16), gold);
-    const a = i / 16 * Math.PI * 2; b.position.set(Math.cos(a) * 1.9, Math.sin(a) * 1.9, 0); beads.add(b);
-  }
-  ring2.add(beads);
-  emblem.add(ring1, ring2);
-  const glowLight = new THREE.PointLight(0xffc060, 0, 8, 1.5); glowLight.position.set(0, 1.15, 1.5); scene.add(glowLight);
-
-  // Gold dust
-  const dotTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,220,150,.6)'); gr.addColorStop(1, 'rgba(255,200,100,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
-  })();
-  const DUST = 1400, dPos = new Float32Array(DUST * 3), dSpd = new Float32Array(DUST);
-  for (let i = 0; i < DUST; i++) {
-    dPos[i * 3] = (Math.random() - .5) * 22; dPos[i * 3 + 1] = -2 + Math.random() * 11; dPos[i * 3 + 2] = -10 + Math.random() * 14;
-    dSpd[i] = .05 + Math.random() * .25;
-  }
-  const dGeo = new THREE.BufferGeometry(); dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
-  const dMat = new THREE.PointsMaterial({ size: .09, map: dotTex, color: 0xffd38a, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending });
-  scene.add(new THREE.Points(dGeo, dMat));
-
-  // Confetti (instanced, simple physics)
-  const N = 1100;
-  const confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(.075, .13),
-    new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, metalness: .45, roughness: .35 }), N);
-  confetti.instanceMatrix.setUsage(THREE.DynamicDrawUsage); confetti.frustumCulled = false; confetti.visible = false;
-  const palette = [0xf5c96a, 0xffe7a3, 0xc8102e, 0xffffff, 0xe0263f, 0xb8862b].map(c => new THREE.Color(c));
-  for (let i = 0; i < N; i++) confetti.setColorAt(i, palette[i % palette.length]);
-  scene.add(confetti);
-  const P = new Float32Array(N * 3), V = new Float32Array(N * 3), R = new Float32Array(N * 3), RV = new Float32Array(N * 3), D = new Float32Array(N);
-  const dummy = new THREE.Object3D(), rnd = (a, b) => a + Math.random() * (b - a);
-  function burst() {
-    for (let i = 0; i < N; i++) {
-      const k = i * 3, kind = i % 3;
-      if (kind < 2) {                       // side cannons
-        const s = kind ? 1 : -1;
-        P[k] = 6.5 * s; P[k + 1] = -2; P[k + 2] = rnd(-1, 1.5);
-        V[k] = -s * rnd(2.5, 7); V[k + 1] = rnd(7, 13); V[k + 2] = rnd(-2.5, 1.5);
-        D[i] = rnd(0, .25);
-      } else {                              // rain from above
-        P[k] = rnd(-9, 9); P[k + 1] = rnd(7, 11); P[k + 2] = rnd(-4, 3);
-        V[k] = rnd(-.4, .4); V[k + 1] = rnd(-1.2, 0); V[k + 2] = 0;
-        D[i] = rnd(.2, 2.5);
-      }
-      R[k] = rnd(0, 6); R[k + 1] = rnd(0, 6); R[k + 2] = rnd(0, 6);
-      RV[k] = rnd(-9, 9); RV[k + 1] = rnd(-9, 9); RV[k + 2] = rnd(-4, 4);
-    }
-    confetti.visible = true;
-  }
-  function updateConfetti(dt, t) {
-    if (!confetti.visible) return;
-    for (let i = 0; i < N; i++) {
-      const k = i * 3;
-      if (D[i] > 0) { D[i] -= dt; dummy.position.set(0, -50, 0); dummy.updateMatrix(); confetti.setMatrixAt(i, dummy.matrix); continue; }
-      if (P[k + 1] > -2.18) {
-        V[k + 1] -= 7 * dt;
-        const drag = Math.max(0, 1 - 1.4 * dt); V[k] *= drag; V[k + 2] *= drag;
-        if (V[k + 1] < -1.7) V[k + 1] = -1.7;               // paper flutter terminal velocity
-        P[k] += (V[k] + Math.sin(t * 2.3 + i) * .5) * dt; P[k + 1] += V[k + 1] * dt; P[k + 2] += V[k + 2] * dt;
-        R[k] += RV[k] * dt; R[k + 1] += RV[k + 1] * dt; R[k + 2] += RV[k + 2] * dt;
-      } else { P[k + 1] = -2.18; R[k] = -Math.PI / 2; }     // settle on floor
-      dummy.position.set(P[k], P[k + 1], P[k + 2]); dummy.rotation.set(R[k], R[k + 1], R[k + 2]);
-      dummy.updateMatrix(); confetti.setMatrixAt(i, dummy.matrix);
-    }
-    confetti.instanceMatrix.needsUpdate = true;
-  }
-
-  // Parallax
-  const mouse = { x: 0, y: 0 };
-  addEventListener('pointermove', e => { mouse.x = e.clientX / W() * 2 - 1; mouse.y = e.clientY / H() * 2 - 1; });
-
-  function resize() {
-    renderer.setSize(W(), H(), false);
-    camera.aspect = W() / H(); camera.updateProjectionMatrix();
-  }
-  addEventListener('resize', resize); resize();
-
-  function reset() {
-    emblem.scale.setScalar(.001); emblem.rotation.set(0, 0, 0);
-    spots.forEach(s => s.intensity = 0); glowLight.intensity = 0; beamMat.uniforms.uOpacity.value = 0;
-    dMat.opacity = .4; confetti.visible = false; camState.z = 12; camState.y = .8;
-  }
-  function reveal() {
-    gsap.to(camState, { z: 8.2, y: .4, duration: 3.2, ease: 'power3.out' });
-    gsap.to(emblem.scale, { x: 1, y: 1, z: 1, duration: 1.8, ease: 'back.out(1.6)', delay: .2 });
-    gsap.fromTo(emblem.rotation, { y: -Math.PI * 4 }, { y: 0, duration: 3, ease: 'power4.out', delay: .2 });
-    spots.forEach((s, i) => gsap.to(s, { intensity: 260, duration: .25, delay: .1 + i * .35, ease: 'steps(3)' }));
-    gsap.to(beamMat.uniforms.uOpacity, { value: .55, duration: .6, delay: .2 });
-    gsap.to(glowLight, { intensity: 14, duration: 1.5, delay: .6 });
-    gsap.to(dMat, { opacity: .95, duration: 2 });
-  }
-  reset();
-
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-    const narrow = Math.min(2.6, Math.max(1, 1.2 / camera.aspect));
-    camera.position.set(mouse.x * .6, camState.y - mouse.y * .3, camState.z * narrow);
-    camera.lookAt(look);
-    spinner.rotation.y = Math.sin(t * .8) * .35;
-    ring1.rotation.set(Math.sin(t * .5) * .25, t * .35, 0);
-    ring2.rotation.set(t * .4, Math.cos(t * .3) * .4, t * .2);
-    emblem.position.y = 1.15 + Math.sin(t * 1.2) * .06;
-    for (let i = 0; i < DUST; i++) { dPos[i * 3 + 1] += dSpd[i] * dt; if (dPos[i * 3 + 1] > 9) dPos[i * 3 + 1] = -2; }
-    dGeo.attributes.position.needsUpdate = true;
-    updateConfetti(dt, t);
-    renderer.render(scene, camera);
-  });
-  return { reveal, burst, reset };
-})();
-
-/* ======================= DOM / GSAP ceremony ======================= */
-const ribL = $('ribL'), ribR = $('ribR'), bow = $('bow'), wrap = $('ribbonWrap'), hint = $('hint'), cursor = $('cursor');
-const curtains = [$('curL'), $('curR')];
-$('sub').textContent = CONFIG.subtitle; $('date').textContent = CONFIG.date;
-const titleEl = $('title');
-const chars = [...CONFIG.title].map(ch => {
-  const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch === ' ' ? ' ' : ch; titleEl.appendChild(s); return s;
-});
-gsap.set(chars, { autoAlpha: 0 });
-
-let isCut = true; // locked until intro finishes
-
-gsap.set('#bladeA', { rotation: -16, svgOrigin: '0 0' });
-gsap.set('#bladeB', { rotation: 16, svgOrigin: '0 0' });
-
-function intro() {
-  document.body.classList.add('armed');
-  gsap.set(ribL, { width: W(), x: 0, y: 0, rotation: 0, autoAlpha: 1 });
-  gsap.set(ribR, { width: 0, y: 0, rotation: 0, autoAlpha: 1 });
-  gsap.set(bow, { y: 0, rotation: 0, scale: 0, autoAlpha: 1 });
-  gsap.set([hint, '#preTitle', '#spot', cursor], { autoAlpha: 0 });
-  gsap.timeline({ onComplete: () => { isCut = false; } })
-    .fromTo('#preTitle', { autoAlpha: 0, y: -20 }, { autoAlpha: 1, y: 0, duration: 1.2, ease: 'power2.out' }, .2)
-    .fromTo(wrap, { scaleX: 0 }, { scaleX: 1, duration: 1.2, ease: 'power3.inOut' }, .4)
-    .to(bow, { scale: 1, duration: .9, ease: 'elastic.out(1,0.45)' }, 1.3)
-    .to(['#spot', cursor], { autoAlpha: 1, duration: .6 }, 1.4)
-    .to(hint, { autoAlpha: 1, duration: .6 }, 1.7);
+/* ============================ SNOWFALL + FX ============================ */
+function makeSprite(core, mid) {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, core); gr.addColorStop(.35, mid); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c;
 }
-// curtains breathe
-curtains.forEach((c, i) => gsap.to(c, { skewX: i ? -.6 : .6, duration: 3.5, yoyo: true, repeat: -1, ease: 'sine.inOut' }));
-gsap.to(hint, { y: 6, duration: 1.1, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-gsap.to(ribL, { y: 2, duration: 1.6, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-
-/* ---- cursor + cut detection ---- */
-let down = false, prev = null;
-const band = () => { const r = wrap.getBoundingClientRect(); return { top: r.top - 12, bottom: r.bottom + 12, mid: (r.top + r.bottom) / 2 }; };
-const moveCursor = (x, y) => {
-  gsap.to(cursor, { x, y, duration: .12, ease: 'power2.out', overwrite: 'auto' });
-  document.documentElement.style.setProperty('--mx', x + 'px'); document.documentElement.style.setProperty('--my', y + 'px');
+const SPR = {
+  snow: makeSprite('rgba(255,255,255,1)', 'rgba(255,255,255,.75)'),
+  gold: makeSprite('rgba(255,255,240,1)', 'rgba(255,200,80,.8)'),
+  cyan: makeSprite('rgba(240,255,255,1)', 'rgba(90,210,255,.8)'),
+  red:  makeSprite('rgba(255,240,240,1)', 'rgba(255,60,80,.85)'),
+  green:makeSprite('rgba(240,255,240,1)', 'rgba(70,230,120,.85)'),
 };
-addEventListener('pointerdown', e => {
-  sfx.unlock(); down = true; prev = { x: e.clientX, y: e.clientY }; moveCursor(e.clientX, e.clientY);
-  const b = band(); if (!isCut && e.clientY > b.top && e.clientY < b.bottom) cut(e.clientX);
-});
-addEventListener('pointerup', () => { down = false; });
-addEventListener('pointermove', e => {
-  const cur = { x: e.clientX, y: e.clientY }; moveCursor(cur.x, cur.y);
-  if (down && !isCut && prev) {
-    const b = band();
-    if (Math.min(prev.y, cur.y) <= b.mid && Math.max(prev.y, cur.y) >= b.mid) {
-      const t = (b.mid - prev.y) / ((cur.y - prev.y) || 1);
-      cut(prev.x + (cur.x - prev.x) * t);
+const FW_COLORS = ['gold', 'red', 'green', 'cyan', 'gold', 'snow'];
+const snowCv = $('snow'), sctx = snowCv.getContext('2d'), fxCv = $('fx'), fctx = fxCv.getContext('2d');
+let flakes = [], wind = .4, windTarget = .4, snowBoost = 1;
+function sizeCanvases() {
+  [snowCv, fxCv].forEach(c => { c.width = vw() * DPR; c.height = vh() * DPR; });
+  sctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = Math.min(420, Math.round(vw() * vh() / 3800));
+  flakes = Array.from({ length: n }, () => newFlake(true));
+}
+function newFlake(anyY) {
+  const r = Math.pow(Math.random(), 2.2) * 3.6 + .6;
+  return { x: rnd(-50, vw() + 50), y: anyY ? rnd(-20, vh()) : rnd(-60, -10), r, vy: 18 + r * 22, ph: rnd(0, 6.28), amp: rnd(8, 30), sf: rnd(.4, 1.2), a: Math.min(1, .35 + r / 4) };
+}
+let lastPX = null;
+addEventListener('pointermove', e => { if (lastPX !== null) windTarget = Math.max(-6, Math.min(6, (e.clientX - lastPX) * .15)); lastPX = e.clientX; });
+
+const parts = [];
+let stream = null;   // continuous magic emitter {x,y,rate}
+function sparkle(x, y, n = 20, spr = 'snow', spd = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, 6.28), s = rnd(.3, 1) * spd;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 60, drag: 2.2, age: 0, max: rnd(.5, 1.1), size: rnd(3, 8), spr });
+  }
+}
+function firework() {
+  const x = rnd(.1, .9) * vw(), ty = rnd(.08, .32) * vh(), col = FW_COLORS[(Math.random() * FW_COLORS.length) | 0];
+  parts.push({ rocket: true, x, y: vh() + 10, vx: rnd(-30, 30), vy: -Math.sqrt(2 * 380 * (vh() - ty)), g: 380, drag: 0, age: 0, max: 5, size: 7, spr: 'gold', ty, col });
+}
+function explode(x, y, col) {
+  audio.boom();
+  for (let i = 0, n = 90; i < n; i++) {
+    const a = i / n * 6.283 + rnd(-.05, .05), s = rnd(120, 300);
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 90, drag: 1.6, age: 0, max: rnd(1.2, 2), size: rnd(5, 9), spr: Math.random() < .2 ? 'snow' : col, flick: true });
+  }
+}
+/* light streaks: thin glowing comet trails that follow a curve (cubic bezier) and leave a fading tail */
+const streaks = [];
+let fxClock = 0;
+const bez = (a, b, c, d, u) => { const v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d; };
+function streak(p0, p1, p2, p3, dur = 1.6, delay = 0, width = rnd(2.2, 3.6), onDone) {
+  streaks.push({ P: [p0, p1, p2, p3], dur, start: fxClock + delay, width, pts: [], onDone, done: false });
+}
+function drawStreaks(dt) {
+  const LIFE = .8;
+  for (let i = streaks.length - 1; i >= 0; i--) {
+    const s = streaks[i], age = fxClock - s.start;
+    if (age < 0) continue;
+    if (!s.done) {
+      let u = Math.min(1, age / s.dur); u = 1 - Math.pow(1 - u, 2.2);      // fast launch, gentle finish
+      const [a, b, c, d] = s.P, x = bez(a.x, b.x, c.x, d.x, u), y = bez(a.y, b.y, c.y, d.y, u);
+      s.pts.push({ x, y, t: fxClock });
+      if (Math.random() < .5) parts.push({ x, y, vx: rnd(-30, 30), vy: rnd(-10, 40), g: 30, drag: 2, age: 0, max: rnd(.4, .9), size: rnd(2, 4.5), spr: Math.random() < .8 ? 'gold' : 'snow' });
+      if (u >= 1) { s.done = true; s.onDone && s.onDone(x, y); }
     }
+    while (s.pts.length && fxClock - s.pts[0].t > LIFE) s.pts.shift();
+    if (s.done && !s.pts.length) { streaks.splice(i, 1); continue; }
+    const pts = s.pts;
+    for (let pass = 0; pass < 2; pass++) {          // soft glow pass, then a bright core
+      for (let k = 1; k < pts.length; k++) {
+        const f = 1 - (fxClock - pts[k].t) / LIFE; if (f <= 0) continue;
+        fctx.beginPath(); fctx.moveTo(pts[k - 1].x, pts[k - 1].y); fctx.lineTo(pts[k].x, pts[k].y);
+        fctx.lineWidth = s.width * (pass ? f : f * 4); fctx.lineCap = 'round';
+        fctx.strokeStyle = pass ? `rgba(255,246,214,${f})` : `rgba(255,186,70,${f * .28})`;
+        fctx.stroke();
+      }
+    }
+    if (!s.done && pts.length) { const h = pts[pts.length - 1], z = s.width * 4.5; fctx.globalAlpha = 1; fctx.drawImage(SPR.gold, h.x - z, h.y - z, z * 2, z * 2); }
   }
-  prev = cur;
+}
+function updateFX(dt) {
+  fxClock += dt;
+  if (stream) for (let i = 0; i < stream.rate; i++) parts.push({
+    swirl: true, cx: stream.x + rnd(-14, 14), cy: stream.y + rnd(-8, 8), ang: rnd(0, 6.28), spd: rnd(140, 280),
+    age: 0, max: rnd(1.2, 2.4), size: rnd(4, 11), spr: Math.random() < .6 ? 'gold' : 'cyan'
+  });
+  fctx.clearRect(0, 0, vw(), vh());
+  fctx.globalCompositeOperation = 'lighter';
+  drawStreaks(dt);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.age += dt;
+    if (p.age > p.max) { parts.splice(i, 1); continue; }
+    if (p.swirl) {
+      const a = p.age;
+      p.x = p.cx + Math.sin(p.ang + a * 3.2) * (10 + a * 70);
+      p.y = p.cy - a * p.spd;
+    } else {
+      p.vy += p.g * dt; const d = Math.max(0, 1 - p.drag * dt); p.vx *= d; p.vy *= d;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.rocket) {
+        if (Math.random() < .7) parts.push({ x: p.x, y: p.y, vx: rnd(-20, 20), vy: rnd(20, 60), g: 40, drag: 2, age: 0, max: .45, size: 4, spr: 'gold' });
+        if (p.vy >= -20 || p.y <= p.ty) { explode(p.x, p.y, p.col); parts.splice(i, 1); continue; }
+      }
+    }
+    let al = 1 - p.age / p.max; if (p.flick) al *= .6 + Math.random() * .4;
+    fctx.globalAlpha = Math.max(0, al);
+    fctx.drawImage(SPR[p.spr], p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+  }
+  fctx.globalAlpha = 1; fctx.globalCompositeOperation = 'source-over';
+}
+
+let lastT = performance.now(), scrollV = 0;   // scrollV: extra downward drift while the camera tilts up
+function frame(now) {
+  const dt = Math.min(.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
+  windTarget += (.4 - windTarget) * dt * .8; wind += (windTarget - wind) * dt * 2;
+  sctx.clearRect(0, 0, vw(), vh());
+  for (const f of flakes) {
+    f.y += (f.vy * snowBoost + scrollV * (.4 + f.r / 4)) * dt;
+    f.x += (Math.sin(t * f.sf + f.ph) * f.amp * .05 + wind * f.r * 3.5) * dt * 10;
+    if (f.y > vh() + 10) Object.assign(f, newFlake(false));
+    if (f.x > vw() + 60) f.x = -50; else if (f.x < -60) f.x = vw() + 50;
+    sctx.globalAlpha = f.a; const s = f.r * 2.2;
+    sctx.drawImage(SPR.snow, f.x - s, f.y - s, s * 2, s * 2);
+  }
+  sctx.globalAlpha = 1;
+  updateFX(dt);
+  requestAnimationFrame(frame);
+}
+
+/* ============================ SCENE LAYOUT ============================ */
+let W = {};   // world rect on screen {x,y,w,h}
+const toScreen = (fx, fy) => ({ x: W.x + fx * W.w, y: W.y + fy * W.h + (gsap.getProperty('#world', 'y') || 0) });
+function layout() {
+  let w, h;
+  if (vw() / vh() > IMG_A) { w = vw(); h = w / IMG_A; } else { h = vh(); w = h * IMG_A; }
+  W = { w, h, x: (vw() - w) / 2, y: (vh() - h) / 2 };
+  Object.assign($('world').style, { left: W.x + 'px', top: W.y + 'px', width: w + 'px', height: h + 'px' });
+  const s = CONFIG.santa;
+  Object.assign($('mask').style, { left: (s.x - s.w / 2) * w + 'px', top: (s.y - s.h / 2) * h + 'px', width: s.w * w + 'px', height: s.h * h + 'px' });
+  // ornaments: keep each one inside the visible part of the screen (narrow screens crop the sides)
+  balls.forEach(b => {
+    const bw = b.spot.s * w;
+    let sx = W.x + b.spot.x * w; sx = Math.max(bw * .9, Math.min(vw() - bw * .9, sx));
+    let sy = W.y + b.spot.y * h; sy = Math.max(vh() * .2, Math.min(vh() * .84, sy));
+    Object.assign(b.el.style, { width: bw + 'px', left: sx - W.x - bw / 2 + 'px', top: sy - W.y - bw * .65 + 'px' });
+  });
+}
+
+/* ============================ MASK ============================ */
+const puffs = [];
+function buildMask() {
+  const m = $('mask');
+  // a fluffy snow cloud made of puffs, grouped so each found ornament blows one group away
+  const P = [[.5,.14,.5],[.28,.26,.46],[.72,.26,.46],[.5,.36,.56],[.22,.46,.46],[.78,.46,.46],[.5,.56,.58],[.3,.66,.48],
+             [.7,.66,.48],[.5,.76,.52],[.26,.84,.44],[.74,.84,.44],[.5,.92,.42],[.42,.46,.4],[.58,.7,.4]];
+  P.forEach(([x, y, s], i) => {
+    const d = document.createElement('div'); d.className = 'puff';
+    Object.assign(d.style, { left: (x - s / 2) * 100 + '%', top: `calc(${y * 100}% - ${s * 50}cqw)`, width: s * 100 + '%', aspectRatio: '1' });
+    m.insertBefore(d, $('maskQ'));
+    puffs.push({ el: d, group: i % CONFIG.spots.length, x, y });
+    gsap.to(d, { x: rnd(-6, 6), y: rnd(-8, 8), scale: rnd(.95, 1.06), duration: rnd(2, 3.4), yoyo: true, repeat: -1, ease: 'sine.inOut' });
+  });
+  m.style.containerType = 'inline-size';
+  gsap.to('#maskQ', { scale: 1.12, duration: 1, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+}
+function maskStep(k) {        // k = ornaments found so far (1..5)
+  const left = 1 - k / CONFIG.spots.length;
+  gsap.to('#frost', { opacity: .35 + left * .65, duration: .9 });
+  $('frost').style.backdropFilter = $('frost').style.webkitBackdropFilter = `blur(${4 + left * 14}px)`;
+  puffs.filter(p => p.group === k - 1).forEach(p => {
+    gsap.killTweensOf(p.el);
+    gsap.to(p.el, { x: (p.x - .5) * 260 + rnd(-30, 30), y: (p.y - .5) * 160 - 60, scale: 1.6, autoAlpha: 0, duration: 1.3, ease: 'power2.out' });
+  });
+  if (k === 1) gsap.to('#maskQ', { autoAlpha: 0, duration: .5 });
+}
+
+/* ============================ ORNAMENTS ============================ */
+const balls = CONFIG.spots.map((spot, i) => {
+  const el = document.createElement('div'); el.className = 'ball';
+  el.innerHTML = `<img src="${CONFIG.balls[spot.t]}" alt="Ornament">`;
+  $('world').appendChild(el);
+  el.style.setProperty('--d', (i * .4).toFixed(1) + 's');
+  const b = { el, spot, i, found: false };
+  // gentle swing from the hook + an occasional glint to hint where it hides
+  b.swing = gsap.fromTo(el, { rotation: -4 }, { rotation: 4, duration: rnd(1.4, 2), yoyo: true, repeat: -1, ease: 'sine.inOut', delay: rnd(0, 1) });
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); collect(b); });
+  el.addEventListener('pointerenter', () => !b.found && gsap.to(el, { scale: 1.18, duration: .2 }));
+  el.addEventListener('pointerleave', () => !b.found && gsap.to(el, { scale: 1, duration: .2 }));
+  return b;
 });
-addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !isCut) { sfx.unlock(); moveCursor(W() / 2 + 140, band().mid); cut(W() / 2 + 140); } });
+setInterval(() => {               // glints
+  if (state !== 'hunt') return;
+  const left = balls.filter(b => !b.found); if (!left.length) return;
+  const b = left[(Math.random() * left.length) | 0], r = b.el.getBoundingClientRect();
+  sparkle(r.left + r.width * .35, r.top + r.height * .45, 6, 'snow', 50);
+}, 1400);
 
-function sparks(x, y) {
-  for (let i = 0; i < 34; i++) {
-    const s = document.createElement('div'); s.className = 'spark'; s.style.left = x - 3 + 'px'; s.style.top = y - 3 + 'px'; document.body.appendChild(s);
-    const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 160;
-    gsap.to(s, { x: Math.cos(a) * d, y: Math.sin(a) * d + 60, scale: 0, duration: .6 + Math.random() * .6, ease: 'power2.out', onComplete: () => s.remove() });
-  }
+/* one ornament at a time "breathes" (gentle glow + swell) so guests feel it is tappable */
+let breathIdx = 0, breathTl = null, breathBall = null;
+function breatheNext() {
+  if (state !== 'hunt') return;
+  const left = balls.filter(b => !b.found); if (!left.length) return;
+  const b = left[breathIdx++ % left.length], img = b.el.querySelector('img');
+  breathBall = b;
+  breathTl = gsap.timeline({ onComplete: breatheNext })
+    .to(img, { scale: 1.28, filter: 'brightness(1.25) saturate(1.1) drop-shadow(0 0 10px rgba(255,215,110,.95))', duration: 1.1, ease: 'sine.inOut' })
+    .to(img, { scale: 1, filter: 'brightness(.92) saturate(.92) drop-shadow(0 0 0px rgba(255,215,110,0))', duration: 1.1, ease: 'sine.inOut' })
+    .to({}, { duration: .5 });
+}
+function breatheText() {
+  gsap.to('#subText', { scale: 1.06, boxShadow: '0 0 34px rgba(255,205,100,.75)', duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
 }
 
-/* ---- THE CEREMONY ---- */
-function cut(x) {
-  isCut = true;
-  x = Math.max(40, Math.min(W() - 40, x));
-  const mid = band().mid;
-  sfx.snip(); sparks(x, mid);
-  gsap.killTweensOf(ribL, 'y');
-  gsap.timeline()
-    .to('#bladeA', { rotation: 0, duration: .07, yoyo: true, repeat: 1, svgOrigin: '0 0' }, 0)
-    .to('#bladeB', { rotation: 0, duration: .07, yoyo: true, repeat: 1, svgOrigin: '0 0' }, 0);
-  gsap.set(ribL, { width: x, y: 0 });
-  gsap.set(ribR, { left: x, width: W() - x });
-
-  gsap.timeline()
-    .to([hint, '#preTitle'], { autoAlpha: 0, duration: .3 }, 0)
-    .to(ribL, { rotation: 82, duration: 1.7, ease: 'elastic.out(1,0.3)' }, 0)
-    .to(ribR, { rotation: -82, duration: 1.7, ease: 'elastic.out(1,0.3)' }, 0)
-    .to(bow, { y: H(), rotation: gsap.utils.random(-280, 280), duration: 1.3, ease: 'power2.in' }, .1)
-    .to([ribL, ribR], { y: H(), autoAlpha: 0, duration: 1.1, ease: 'power2.in' }, 1.3)
-    .to(['#spot', cursor], { autoAlpha: 0, duration: .6 }, .3)
-    .call(() => sfx.fanfare(), null, .45)
-    .to('#valance', { yPercent: -115, duration: 1.4, ease: 'power3.inOut' }, .7)
-    .to(curtains, { scaleX: .08, duration: 2.6, ease: 'power3.inOut' }, .5)
-    .call(() => stage.reveal(), null, .8)
-    .call(() => { stage.burst(); sfx.pop(); }, null, 1.6)
-    .call(() => document.body.classList.remove('armed'), null, 1.6)
-    .fromTo('#eyebrow', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: .8 }, 2.1)
-    .fromTo(chars, { autoAlpha: 0, y: 70, rotationX: -95 }, { autoAlpha: 1, y: 0, rotationX: 0, duration: 1.1, stagger: .05, ease: 'back.out(2)' }, 2.2)
-    .fromTo(['#sub', '#date'], { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, stagger: .15, duration: .8 }, '-=0.5')
-    .fromTo('#replay', { autoAlpha: 0 }, { autoAlpha: 1, duration: .6 }, '+=0.4');
+/* if nobody finds an ornament for a while, ring the next one */
+const HINT_AFTER = 8;          // seconds without a find before the hint ring appears
+let hintCall = null;
+function clearHint() { document.querySelectorAll('.hint').forEach(h => h.remove()); }
+function armHint() {
+  hintCall && hintCall.kill(); clearHint();
+  if (state !== 'hunt') return;
+  hintCall = gsap.delayedCall(HINT_AFTER, () => {
+    const b = balls.find(b => !b.found); if (!b || state !== 'hunt') return;
+    const r = document.createElement('div'); r.className = 'hint'; b.el.appendChild(r);
+  });
 }
 
+function buildTray() {
+  $('tray').innerHTML = CONFIG.spots.map(s => `<div class="slot"><img src="${CONFIG.balls[s.t]}" alt=""></div>`).join('');
+  updateCounter();
+}
+function updateCounter() { $('counter').textContent = `${found} / ${CONFIG.spots.length} ornaments found`; }
+
+function collect(b) {
+  if (state !== 'hunt' || b.found) return;
+  audio.startMusic();
+  b.found = true; b.el.classList.add('found'); b.swing.kill(); clearHint(); armHint();
+  if (breathBall === b) { breathTl.kill(); gsap.set(b.el.querySelector('img'), { scale: 1, clearProps: 'filter' }); gsap.delayedCall(.8, breatheNext); }
+  const idx = found++, r = b.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  audio.collect(idx);
+  sparkle(cx, cy, 36, 'gold', 280); sparkle(cx, cy, 14, 'red', 200);
+  const slot = $('tray').children[idx], sr = slot.getBoundingClientRect();
+  // pop, then fly in an arc down to its slot in the tray
+  document.body.appendChild(b.el);                       // leave the world so it can fly over the UI
+  Object.assign(b.el.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 9, margin: 0 });
+  gsap.set(b.el, { rotation: 0, x: 0, y: 0, scale: 1 });
+  const tx = sr.left + sr.width / 2 - cx, ty = sr.top + sr.height / 2 - cy, sc = (sr.width * .78) / r.width;
+  gsap.timeline({ onComplete: () => {
+      b.el.remove(); slot.classList.add('on');
+      gsap.fromTo(slot, { scale: 1.5 }, { scale: 1, duration: .6, ease: 'back.out(3)' });
+      sparkle(sr.left + sr.width / 2, sr.top + sr.height / 2, 18, 'gold', 160);
+      updateCounter();
+    } })
+    .to(b.el, { scale: 1.5, duration: .22, ease: 'back.out(3)' })
+    .to(b.el, { x: tx, duration: .75, ease: 'power1.inOut' }, .3)
+    .to(b.el, { y: ty, duration: .75, ease: 'back.in(1.4)' }, .3)
+    .to(b.el, { scale: sc, rotation: 360, duration: .75, ease: 'power1.in' }, .3);
+  // a sparkle trail from the ornament to the snow cloud over Santa
+  const m = $('mask').getBoundingClientRect(), mx = m.left + m.width / 2, my = m.top + m.height / 2;
+  for (let i = 0; i < 14; i++) setTimeout(() => { const t = i / 13; sparkle(cx + (mx - cx) * t, cy + (my - cy) * t - Math.sin(t * Math.PI) * 80, 3, 'cyan', 40); }, i * 30);
+  const k = found; gsap.delayedCall(.42, () => maskStep(k));
+  if (found === CONFIG.spots.length) gsap.delayedCall(1.6, revealSanta);
+}
+
+/* ============================ SEQUENCE ============================ */
+function revealSanta() {
+  state = 'revealed';
+  audio.reveal();
+  const m = $('mask').getBoundingClientRect();
+  sparkle(m.left + m.width / 2, m.top + m.height / 2, 90, 'gold', 520);
+  gsap.to('#mask', { autoAlpha: 0, scale: 1.25, duration: 1.2, ease: 'power2.out' });
+  gsap.to(['#tray', '#counter'], { autoAlpha: 0, y: 20, duration: .6, delay: .6 });
+  gsap.to('#subText', { autoAlpha: 0, duration: .3, onComplete: () => { $('subText').textContent = CONFIG.foundText; gsap.to('#subText', { autoAlpha: 1, duration: .4 }); } });
+  gsap.delayedCall(1.9, openGift);
+}
+
+function openGift() {
+  state = 'opening';
+  const anim = $('anim'), F = CONFIG.openFrames, ms = CONFIG.frameMs;
+  // the GIF plays exactly once, frame by frame, cross-faded in over the scene
+  anim.src = F[0];
+  gsap.fromTo(anim, { autoAlpha: 0 }, { autoAlpha: 1, duration: .6 });
+  gsap.to(['#title', '#tray', '#counter', '.ball'], { autoAlpha: 0, duration: .6 });
+  F.forEach((src, i) => i && gsap.delayedCall(i * ms / 1000, () => { anim.src = src; }));
+  const boxAt = () => toScreen(CONFIG.boxInGif.x, CONFIG.boxInGif.y);
+  gsap.delayedCall(ms * 1.2 / 1000, () => {     // gift lid opens → light pours out
+    audio.magic();
+    const p = boxAt();
+    gsap.set('#boxGlow', { x: p.x, y: p.y, autoAlpha: 1 });
+    gsap.fromTo('#boxGlow', { scale: .15, opacity: 0 }, { scale: .45, opacity: 1, duration: .6 });
+    sparkle(p.x, p.y, 30, 'gold', 260);
+    for (let i = 0; i < 5; i++) {                // streaks of light flowing out of the gift, curving up into the sky
+      const ex = p.x + rnd(.18, .32) * vw(), sx = p.x + rnd(-15, 15);
+      streak({ x: sx, y: p.y }, { x: sx + rnd(30, 90), y: p.y - rnd(.08, .14) * vh() },
+             { x: ex - rnd(.05, .12) * vw(), y: p.y - rnd(.35, .5) * vh() }, { x: ex, y: -60 }, rnd(1.3, 1.8), i * .16);
+    }
+  });
+  gsap.delayedCall(ms * 2 / 1000, goToSky);               // the camera starts tilting up while the GIF is still playing
+}
+
+function goToSky() {
+  state = 'sky';
+  const D = 3.4, C = { x: vw() / 2, y: vh() * .44 };
+  // the sky is glued to the top of the scene: its soft, fading bottom always overlaps the scene's own sky, so there is no seam
+  const SOLID = .72 * 1.4 * vh();                  // height of the fully opaque part of the sky
+  const glue = () => gsap.set('#sky', { y: W.y + gsap.getProperty('#world', 'y') - SOLID });
+  gsap.set('#sky', { visibility: 'visible', opacity: 0 }); glue();
+  const tl = gsap.timeline();
+  tl.to('#boxGlow', { autoAlpha: 0, duration: .6 }, .4)
+    .to('#sky', { opacity: 1, duration: .9, ease: 'sine.inOut' }, .3)
+    .to('#world', { y: SOLID - W.y, duration: D, ease: 'power2.inOut', onUpdate: glue }, .5)
+    .to(window, { duration: D, ease: 'power2.inOut', onUpdate() { scrollV = 260 * Math.sin(this.progress() * Math.PI); } }, .5);
+  // light streaks keep rushing up past the camera as it rises
+  for (let i = 0; i < 7; i++) tl.call(() => {
+    const sx = rnd(.3, .6) * vw(), ex = sx + rnd(.15, .3) * vw();
+    streak({ x: sx, y: vh() + 40 }, { x: sx + rnd(20, 80), y: vh() * .6 }, { x: ex - rnd(60, 140), y: vh() * .25 }, { x: ex, y: -60 }, rnd(.9, 1.3));
+  }, null, .6 + i * .32);
+  // then they sweep in from below and meet in the middle of the sky
+  let arrived = 0;
+  for (let i = 0; i < 6; i++) tl.call(() => {
+    const side = i % 2 ? 1 : -1, sx = C.x + side * rnd(.08, .3) * vw();
+    streak({ x: sx, y: vh() + 40 }, { x: sx + side * rnd(40, 120), y: vh() * .75 }, { x: C.x + side * rnd(120, 260), y: C.y + rnd(40, 120) }, C, rnd(1.1, 1.4), 0, rnd(2.4, 3.6),
+      () => { sparkle(C.x, C.y, 10, 'gold', 120); if (++arrived === 1) { gsap.set('#boxGlow', { ...C, autoAlpha: 1 }); gsap.fromTo('#boxGlow', { scale: .1, opacity: 0 }, { scale: .55, opacity: 1, duration: .6 }); } });
+  }, null, D - .5 + i * .12);
+  tl.to('#boxGlow', { scale: .3, duration: .3, ease: 'power2.in' }, D + 1.35)
+    .call(burst, null, D + 1.6);
+}
+
+function burst() {      // …and bursts open, revealing the programme name
+  audio.pop();
+  const p = { x: vw() / 2, y: vh() * .44 };
+  gsap.fromTo('#rays', { x: p.x, y: p.y, autoAlpha: 0, scale: .1 }, { autoAlpha: 1, scale: 1, duration: 1.4, ease: 'power2.out' });
+  gsap.to('#rays', { rotation: 360, duration: 40, repeat: -1, ease: 'none' });
+  gsap.to('#boxGlow', { scale: 2.6, duration: .8, ease: 'power2.out' });
+  sparkle(p.x, p.y, 140, 'gold', 600); sparkle(p.x, p.y, 60, 'cyan', 440);
+  gsap.timeline()
+    .fromTo('#flash', { autoAlpha: 0 }, { autoAlpha: .7, duration: .2, ease: 'power2.in' }, .2)
+    .to('#flash', { autoAlpha: 0, duration: 1 }, .4)
+    .call(launch, null, .35)
+    .to('#boxGlow', { scale: 1.6, opacity: .55, duration: 1.5 }, 1.3);
+
+}
+
+function launch() {
+  state = 'launched';
+  audio.fanfare();
+  $('eyebrow').textContent = CONFIG.eyebrow; $('tagline').textContent = CONFIG.tagline; $('tagline').style.display = CONFIG.tagline ? '' : 'none';
+  const nameEl = $('eventName'); nameEl.innerHTML = '';
+  const chars = [];
+  CONFIG.eventName.split(' ').forEach((word, wi) => {      // words never break mid-word
+    if (wi) nameEl.appendChild(document.createTextNode(' '));
+    const w = document.createElement('span'); w.style.whiteSpace = 'nowrap'; nameEl.appendChild(w);
+    [...word].forEach(ch => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; w.appendChild(s); chars.push(s); });
+  });
+  gsap.set('#launch', { autoAlpha: 1 });
+  gsap.set(['#eyebrow', '#tagline', '#replay', ...chars], { autoAlpha: 0 });
+  const c = { x: vw() / 2, y: vh() * .44 };
+  // every letter flies out of the light to its place
+  chars.forEach((ch, i) => {
+    const b = ch.getBoundingClientRect(), dx = c.x - (b.left + b.width / 2), dy = c.y - (b.top + b.height / 2);
+    gsap.fromTo(ch, { x: dx, y: dy, scale: .1, rotation: rnd(-180, 180), autoAlpha: 0 },
+      { x: 0, y: 0, scale: 1, rotation: 0, autoAlpha: 1, duration: 1.3, delay: .2 + i * .055, ease: 'expo.out' });
+  });
+  const tEnd = .2 + chars.length * .055 + .6;
+  gsap.fromTo('#eyebrow', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd - .3 });
+  gsap.fromTo('#tagline', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd });
+  gsap.fromTo('#replay', { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, delay: tEnd + 1.5 });
+  gsap.fromTo(chars, { filter: 'brightness(1)' }, { filter: 'brightness(1.6)', duration: .35, stagger: .05, yoyo: true, repeat: 1, delay: tEnd + .4 });
+  snowBoost = 1.25;
+  for (let i = 0; i < 12; i++) setTimeout(firework, 900 + i * 450 + rnd(0, 200));
+  setInterval(() => { if (Math.random() < .55) firework(); }, 2800);
+}
+
+/* ============================ WIRING ============================ */
+$('titleText').textContent = CONFIG.title;
+$('subText').textContent = CONFIG.subtitle;
+$('scene').src = CONFIG.scene;
+$('sky').querySelector('img').src = CONFIG.sky;
+CONFIG.openFrames.forEach(s => { const i = new Image(); i.src = s; });     // preload the GIF frames
+addEventListener('pointerdown', () => { audio.unlock(); audio.startMusic(); });
 $('replay').addEventListener('pointerdown', e => e.stopPropagation());
-$('replay').addEventListener('click', () => {
-  gsap.timeline({ onComplete: () => { stage.reset(); intro(); } })
-    .to(['#eyebrow', chars, '#sub', '#date', '#replay'], { autoAlpha: 0, duration: .4 }, 0)
-    .to('#valance', { yPercent: 0, duration: 1.2, ease: 'power3.inOut' }, .2)
-    .to(curtains, { scaleX: 1, duration: 1.6, ease: 'power3.inOut' }, 0);
+$('replay').addEventListener('click', () => location.reload());
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'm') $('muteBtn').click();
+  if ((k === 'enter' || k === ' ') && state === 'hunt') {
+    e.preventDefault(); audio.unlock(); audio.startMusic();
+    const b = balls.find(b => !b.found); b && collect(b);
+  }
 });
-addEventListener('resize', () => { if (!isCut) gsap.set(ribL, { width: W() }); });
+addEventListener('resize', () => {
+  sizeCanvases();
+  if (state === 'hunt' || state === 'revealed' || state === 'opening') layout();
+});
 
-moveCursor(W() / 2, H() / 2);
-intro();
+buildMask(); buildTray(); layout(); sizeCanvases();
+requestAnimationFrame(frame);
+// entrance
+gsap.from('#titleText', { y: -40, autoAlpha: 0, duration: 1.2, ease: 'back.out(1.6)' });
+gsap.from('#subText', { y: 20, autoAlpha: 0, duration: .9, delay: .5 });
+gsap.from('#tray .slot', { y: 40, autoAlpha: 0, duration: .6, stagger: .08, delay: .8, ease: 'back.out(2)' });
+gsap.from('.ball', { scale: 0, duration: .6, stagger: .12, delay: 1, ease: 'back.out(2)' });
+gsap.delayedCall(2.2, () => { breatheNext(); breatheText(); armHint(); });
 </script>
 </body>
 </html>
