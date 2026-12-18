@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa's Magical Gift Opening — Interactive Inauguration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#06112e;font-family:Nunito,system-ui,sans-serif;color:#fff;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+img{display:block;-webkit-user-drag:none;user-select:none}
+
+/* ---------- the scene "world" (cover-fitted to the screen) ---------- */
+#world{position:fixed;left:0;top:0;z-index:1;transform-origin:0 0;overflow:hidden}
+#world > img.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#anim{visibility:hidden}
+
+/* frosty snow mask hiding Santa + gift */
+#mask{position:absolute;pointer-events:none}
+#frost{position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 45%,rgba(236,246,255,.92) 0%,rgba(214,234,255,.82) 45%,rgba(200,225,255,0) 72%);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  -webkit-mask:radial-gradient(ellipse,#000 52%,transparent 71%);mask:radial-gradient(ellipse,#000 52%,transparent 71%)}
+.puff{position:absolute;border-radius:50%;
+  background:radial-gradient(circle at 42% 38%,rgba(255,255,255,.98) 0%,rgba(244,249,255,.9) 22%,rgba(215,232,252,.55) 46%,rgba(205,225,250,0) 70%)}
+#maskQ{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:'Mountains of Christmas',cursive;font-weight:700;
+  color:#fff;font-size:clamp(34px,5vw,80px);text-shadow:0 0 18px rgba(120,190,255,.9),0 3px 0 #b3192c}
+
+/* hidden ornaments */
+.ball{position:absolute;cursor:pointer;transform-origin:50% 4%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.ball img{position:relative;width:100%;height:auto;pointer-events:none;transform-origin:50% 55%;filter:brightness(.92) saturate(.92)}  /* blend into the painting */
+/* soft golden halo behind every ornament, gently pulsing (each at its own rhythm) */
+.ball::before{content:"";position:absolute;left:-45%;top:-25%;width:190%;height:170%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 50% 58%,rgba(255,236,170,.75) 0%,rgba(255,200,90,.35) 30%,rgba(255,180,60,0) 62%);
+  animation:halo 2.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes halo{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+/* hint ring shown around an ornament when nobody has found one for a while */
+.hint{position:absolute;left:50%;top:58%;width:260%;aspect-ratio:1;border-radius:50%;pointer-events:none;
+  border:3px solid #ffe08a;box-shadow:0 0 16px rgba(255,210,100,.9),inset 0 0 12px rgba(255,210,100,.6);
+  transform:translate(-50%,-50%);animation:hintPing 1.3s ease-out infinite}
+@keyframes hintPing{0%{transform:translate(-50%,-50%) scale(1.4);opacity:0}30%{opacity:1}100%{transform:translate(-50%,-50%) scale(.75);opacity:0}}
+.ball::after{content:"";position:absolute;left:-80%;top:-50%;width:260%;height:220%;border-radius:50%}  /* generous tap area */
+.ball.found{pointer-events:none}
+
+/* ---------- sky (above the world, revealed by the camera tilt) ---------- */
+/* the sky is taller than the screen and its lower part fades out, so it melts into the scene's sky while the camera tilts */
+#sky{position:fixed;left:0;top:0;width:100%;height:140vh;z-index:2;visibility:hidden;
+  -webkit-mask:linear-gradient(180deg,#000 0%,#000 72%,rgba(0,0,0,.6) 84%,transparent 100%);
+          mask:linear-gradient(180deg,#000 0%,#000 72%,rgba(0,0,0,.6) 84%,transparent 100%)}
+#sky img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+
+#boxGlow{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;z-index:3;border-radius:50%;pointer-events:none;
+  visibility:hidden;mix-blend-mode:screen;
+  background:radial-gradient(circle,rgba(255,248,220,.95) 0%,rgba(255,210,110,.5) 26%,rgba(255,170,60,.12) 50%,transparent 68%)}
+#rays{position:fixed;left:0;top:0;width:1500px;height:1500px;margin:-750px 0 0 -750px;z-index:3;pointer-events:none;visibility:hidden;
+  mix-blend-mode:screen;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,rgba(255,232,170,.32) 0deg 5deg,transparent 5deg 15deg);
+  -webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 24%,transparent 60%)}
+
+#snow,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#snow{z-index:5}#fx{z-index:6}
+#flash{position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff8e6;visibility:hidden}
+
+/* ---------- UI ---------- */
+.ui{position:fixed;left:0;right:0;text-align:center;z-index:8;pointer-events:none}
+.xmas{font-family:'Mountains of Christmas',cursive;font-weight:700}
+#title{top:3.5%}
+#title h1{font-size:clamp(30px,4.4vw,72px);line-height:1;color:#fff;
+  text-shadow:0 3px 0 #b3192c,0 0 26px rgba(255,210,120,.45),0 8px 22px rgba(5,15,50,.8)}
+#title p{display:inline-block;margin-top:.6em;padding:.45em 1.3em;border-radius:40px;font-weight:800;font-size:clamp(15px,1.6vw,24px);color:#fff;
+  background:rgba(8,22,60,.62);border:1.5px solid rgba(255,215,120,.65);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);
+  text-shadow:0 2px 6px rgba(0,0,0,.8);box-shadow:0 0 18px rgba(255,200,90,.35)}
+#tray{bottom:3%;display:flex;justify-content:center;gap:clamp(8px,1.2vw,16px)}
+#tray .slot{width:clamp(40px,4vw,62px);height:clamp(48px,4.8vw,74px);border-radius:14px;display:grid;place-items:center;
+  background:rgba(10,30,70,.42);border:2px dashed rgba(255,255,255,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#tray .slot img{width:78%;opacity:.18;filter:grayscale(1) brightness(2)}
+#tray .slot.on{border:2px solid #ffd76a;box-shadow:0 0 18px rgba(255,205,90,.7)}
+#tray .slot.on img{opacity:1;filter:none}
+#counter{bottom:calc(3% + clamp(56px,5.6vw,86px));font-weight:800;letter-spacing:.2em;font-size:clamp(11px,1vw,14px);text-transform:uppercase;
+  text-shadow:0 2px 8px #000}
+
+#launch{top:50%;transform:translateY(-50%);visibility:hidden}
+#launch .eyebrow{font-size:clamp(22px,2.8vw,44px);color:#ffd76a;text-shadow:0 0 18px rgba(255,200,80,.6),0 3px 10px rgba(0,0,0,.5)}
+#eventName{font-family:Cinzel,serif;font-weight:900;font-size:clamp(30px,6vw,108px);padding:0 4vw;letter-spacing:.04em;line-height:1.08;
+  filter:drop-shadow(0 0 22px rgba(255,215,120,.6)) drop-shadow(0 4px 6px rgba(0,10,40,.7))}
+#eventName .ch{display:inline-block;background:linear-gradient(180deg,#fffdf2 0%,#ffe9a8 38%,#f2b840 64%,#a86d12 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+#launch .tag{margin-top:.8em;font-weight:700;letter-spacing:.28em;text-transform:uppercase;font-size:clamp(11px,1.2vw,17px);color:#e9f3ff;
+  text-shadow:0 2px 8px rgba(0,10,40,.9)}
+#replay{pointer-events:auto;margin-top:1.6em;cursor:pointer;background:rgba(255,255,255,.1);color:#fff;
+  border:1.5px solid rgba(255,255,255,.65);border-radius:40px;padding:.7em 1.6em;font:800 13px Nunito,sans-serif;letter-spacing:.18em;text-transform:uppercase}
+
+#controls{position:fixed;top:14px;right:16px;z-index:10}
+#controls button{width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(10,30,70,.35);
+  color:#fff;font-size:17px;cursor:pointer;backdrop-filter:blur(4px)}
+#help{position:fixed;left:14px;bottom:10px;z-index:10;font-size:11px;opacity:.5;letter-spacing:.04em;text-shadow:0 1px 4px #000}
+</style>
+</head>
+<body>
+<div id="sky"><img src="assets/sky.jpg" alt=""></div>
+<div id="world">
+  <img class="layer" id="scene" alt="Snowy cabin, Christmas tree and Santa">
+  <img class="layer" id="anim" alt="">
+  <div id="mask"><div id="frost"></div><div id="maskQ">?</div></div>
+</div>
+<div id="rays"></div>
+<div id="boxGlow"></div>
+<canvas id="snow"></canvas>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+
+<div id="title" class="ui">
+  <h1 class="xmas" id="titleText"></h1>
+  <p id="subText"></p>
+</div>
+<div id="counter" class="ui"></div>
+<div id="tray" class="ui"></div>
+<div id="launch" class="ui">
+  <div class="eyebrow xmas" id="eyebrow"></div>
+  <div id="eventName"></div>
+  <div class="tag" id="tagline"></div>
+  <button id="replay">↺ Replay</button>
+</div>
+
+<div id="controls"><button id="muteBtn" title="Music & sound (M)">♪</button></div>
+<div id="help">Presenter keys · Enter = find next ornament · M = sound</div>
+
+<script>
+/* ============================ CONFIG — edit for your event ============================ */
+const CONFIG = {
+  title:     "Santa's Magical Gift Opening",
+  subtitle:  '✨ Find the 6 hidden ornaments to reveal Santa’s surprise! ✨',
+  foundText: 'Santa is here! ✨',
+  eyebrow:   '✦ Officially Launching ✦',
+  eventName: 'EMMANO FIESTA 2026',
+  tagline:   '',                                  // optional line under the name (leave empty to hide)
+  scene: 'assets/scene.jpg',
+  sky:   'assets/sky.jpg',
+  balls: ['assets/ball1.png', 'assets/ball2.png'],             // the two ornament types
+  openFrames: ['assets/open0.jpg', 'assets/open1.jpg', 'assets/open2.jpg', 'assets/open3.jpg'],  // the gift-opening GIF, frame by frame
+  frameMs: 700,                                                  // GIF frame time
+  // hiding spots inside the scene image (0–1 of width / height) and which ornament type
+  spots: [
+    { x: .818, y: .242, t: 0, s: .015 },   // Christmas tree, near the top
+    { x: .764, y: .420, t: 1, s: .017 },   // Christmas tree, left middle
+    { x: .847, y: .586, t: 0, s: .019 },   // Christmas tree, lower right
+    { x: .741, y: .675, t: 1, s: .020 },   // among the presents
+    { x: .544, y: .693, t: 0, s: .019 },   // by the porch bushes
+    { x: .187, y: .684, t: 1, s: .022 },   // in the snow by the left fence
+  ],
+  // s = ornament width as a share of the scene width (sized to match the decorations around it)
+  santa: { x: .335, y: .675, w: .23, h: .50 }, // the masked area (Santa + gift) in the scene image
+  boxInGif: { x: .401, y: .528 },              // where the gift opens in the GIF frames
+};
+
+const $ = id => document.getElementById(id);
+const vw = () => innerWidth, vh = () => innerHeight;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const DPR = Math.min(devicePixelRatio || 1, 2);
+const IMG_A = 1672 / 941;
+let state = 'hunt';   // hunt → revealed → opening → sky → launched
+let found = 0;
+
+/* ============================ AUDIO (all synthesised) ============================ */
+const audio = (() => {
+  let ctx, master, music, on = true, started = false, nextT = 0;
+  const SEMI = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+  const hz = n => 440 * Math.pow(2, (SEMI[n[0]] + (+n.slice(-1) - 4) * 12) / 12);
+  function ac() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = .75; master.connect(ctx.destination);
+      music = ctx.createGain(); music.gain.value = .3; music.connect(master);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  function bellAt(f, t, dur = 1.4, vol = .15, dest = master) {
+    [[1, 1], [2, .32], [3.01, .1]].forEach(([m, v]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .006);
+      g.gain.exponentialRampToValueAtTime(.0001, t + dur / m);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .1);
+    });
+  }
+  const bell = (f, when = 0, dur, vol) => { ac(); bellAt(f, ctx.currentTime + when, dur, vol); };
+  function whoosh(dur = 2.2, up = true) {
+    ac(); const t = ctx.currentTime, b = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(); s.buffer = b;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(up ? 300 : 3000, t); f.frequency.exponentialRampToValueAtTime(up ? 4000 : 400, t + dur * .8);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.32, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(f).connect(g).connect(master); s.start(t);
+  }
+  // "Jingle Bells" (public domain) as a music-box loop
+  const SONG = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['E5',1],['D5',1],['D5',1],['E5',1],['D5',2],['G5',2],
+    ['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+    ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
+  const BASS = ['C3','C3','C3','C3','F3','C3','D3','G3','C3','C3','C3','C3','F3','C3','G3','C3'];
+  function loop() {
+    const beat = .34; let t = nextT;
+    SONG.forEach(([n, b]) => { bellAt(hz(n), t, 1.3, .13, music); t += b * beat; });
+    BASS.forEach((n, i) => { bellAt(hz(n), nextT + i * 4 * beat, 2.2, .1, music); bellAt(hz(n) * 1.5, nextT + (i * 4 + 2) * beat, 1.6, .05, music); });
+    nextT += 66 * beat;
+    setTimeout(loop, (nextT - ctx.currentTime - 1) * 1000);
+  }
+  return {
+    unlock: ac,
+    startMusic() { ac(); if (started) return; started = true; nextT = ctx.currentTime + .15; loop(); },
+    toggle() { ac(); on = !on; master.gain.setTargetAtTime(on ? .75 : 0, ctx.currentTime, .05); return on; },
+    collect(i) { const n = [1046.5, 1174.7, 1318.5, 1568, 2093]; const f = n[i % n.length] * (i >= n.length ? 2 : 1); bell(f, 0, 1.6, .2); bell(f * 1.5, .07, 1, .07); bell(f * 2, .14, .8, .04); },
+    reveal() { [1046.5, 1318.5, 1568, 2093, 2637].forEach((f, i) => bell(f, i * .11, 1.8, .16)); },
+    magic() { whoosh(3.2); for (let i = 0; i < 50; i++) bell(rnd(1400, 4200), rnd(0, 3), .5, .04); },
+    pop() { bell(523.25, 0, 1.2, .16); bell(784, .05, 1.2, .1); whoosh(1.2, false); },
+    fanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { bell(f, i * .09, 2.6, .14); bell(f / 2, i * .09, 2.6, .06); });
+      [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, .7 + i * .16, 2.2, .1));
+    },
+    boom() { bell(rnd(180, 260), 0, .6, .12); for (let i = 0; i < 5; i++) bell(rnd(2000, 4000), rnd(.05, .5), .3, .03); },
+  };
+})();
+$('muteBtn').onclick = e => { e.stopPropagation(); e.currentTarget.style.opacity = audio.toggle() ? 1 : .4; };
+
+/* ============================ SNOWFALL + FX ============================ */
+function makeSprite(core, mid) {
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, core); gr.addColorStop(.35, mid); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c;
+}
+const SPR = {
+  snow: makeSprite('rgba(255,255,255,1)', 'rgba(255,255,255,.75)'),
+  gold: makeSprite('rgba(255,255,240,1)', 'rgba(255,200,80,.8)'),
+  cyan: makeSprite('rgba(240,255,255,1)', 'rgba(90,210,255,.8)'),
+  red:  makeSprite('rgba(255,240,240,1)', 'rgba(255,60,80,.85)'),
+  green:makeSprite('rgba(240,255,240,1)', 'rgba(70,230,120,.85)'),
+};
+const FW_COLORS = ['gold', 'red', 'green', 'cyan', 'gold', 'snow'];
+const snowCv = $('snow'), sctx = snowCv.getContext('2d'), fxCv = $('fx'), fctx = fxCv.getContext('2d');
+let flakes = [], wind = .4, windTarget = .4, snowBoost = 1;
+function sizeCanvases() {
+  [snowCv, fxCv].forEach(c => { c.width = vw() * DPR; c.height = vh() * DPR; });
+  sctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = Math.min(420, Math.round(vw() * vh() / 3800));
+  flakes = Array.from({ length: n }, () => newFlake(true));
+}
+function newFlake(anyY) {
+  const r = Math.pow(Math.random(), 2.2) * 3.6 + .6;
+  return { x: rnd(-50, vw() + 50), y: anyY ? rnd(-20, vh()) : rnd(-60, -10), r, vy: 18 + r * 22, ph: rnd(0, 6.28), amp: rnd(8, 30), sf: rnd(.4, 1.2), a: Math.min(1, .35 + r / 4) };
+}
+let lastPX = null;
+addEventListener('pointermove', e => { if (lastPX !== null) windTarget = Math.max(-6, Math.min(6, (e.clientX - lastPX) * .15)); lastPX = e.clientX; });
+
+const parts = [];
+let stream = null;   // continuous magic emitter {x,y,rate}
+function sparkle(x, y, n = 20, spr = 'snow', spd = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, 6.28), s = rnd(.3, 1) * spd;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 60, drag: 2.2, age: 0, max: rnd(.5, 1.1), size: rnd(3, 8), spr });
+  }
+}
+function firework() {
+  const x = rnd(.1, .9) * vw(), ty = rnd(.08, .32) * vh(), col = FW_COLORS[(Math.random() * FW_COLORS.length) | 0];
+  parts.push({ rocket: true, x, y: vh() + 10, vx: rnd(-30, 30), vy: -Math.sqrt(2 * 380 * (vh() - ty)), g: 380, drag: 0, age: 0, max: 5, size: 7, spr: 'gold', ty, col });
+}
+function explode(x, y, col) {
+  audio.boom();
+  for (let i = 0, n = 90; i < n; i++) {
+    const a = i / n * 6.283 + rnd(-.05, .05), s = rnd(120, 300);
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 90, drag: 1.6, age: 0, max: rnd(1.2, 2), size: rnd(5, 9), spr: Math.random() < .2 ? 'snow' : col, flick: true });
+  }
+}
+/* light streaks: thin glowing comet trails that follow a curve (cubic bezier) and leave a fading tail */
+const streaks = [];
+let fxClock = 0;
+const bez = (a, b, c, d, u) => { const v = 1 - u; return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d; };
+function streak(p0, p1, p2, p3, dur = 1.6, delay = 0, width = rnd(2.2, 3.6), onDone) {
+  streaks.push({ P: [p0, p1, p2, p3], dur, start: fxClock + delay, width, pts: [], onDone, done: false });
+}
+function drawStreaks(dt) {
+  const LIFE = .8;
+  for (let i = streaks.length - 1; i >= 0; i--) {
+    const s = streaks[i], age = fxClock - s.start;
+    if (age < 0) continue;
+    if (!s.done) {
+      let u = Math.min(1, age / s.dur); u = 1 - Math.pow(1 - u, 2.2);      // fast launch, gentle finish
+      const [a, b, c, d] = s.P, x = bez(a.x, b.x, c.x, d.x, u), y = bez(a.y, b.y, c.y, d.y, u);
+      s.pts.push({ x, y, t: fxClock });
+      if (Math.random() < .5) parts.push({ x, y, vx: rnd(-30, 30), vy: rnd(-10, 40), g: 30, drag: 2, age: 0, max: rnd(.4, .9), size: rnd(2, 4.5), spr: Math.random() < .8 ? 'gold' : 'snow' });
+      if (u >= 1) { s.done = true; s.onDone && s.onDone(x, y); }
+    }
+    while (s.pts.length && fxClock - s.pts[0].t > LIFE) s.pts.shift();
+    if (s.done && !s.pts.length) { streaks.splice(i, 1); continue; }
+    const pts = s.pts;
+    for (let pass = 0; pass < 2; pass++) {          // soft glow pass, then a bright core
+      for (let k = 1; k < pts.length; k++) {
+        const f = 1 - (fxClock - pts[k].t) / LIFE; if (f <= 0) continue;
+        fctx.beginPath(); fctx.moveTo(pts[k - 1].x, pts[k - 1].y); fctx.lineTo(pts[k].x, pts[k].y);
+        fctx.lineWidth = s.width * (pass ? f : f * 4); fctx.lineCap = 'round';
+        fctx.strokeStyle = pass ? `rgba(255,246,214,${f})` : `rgba(255,186,70,${f * .28})`;
+        fctx.stroke();
+      }
+    }
+    if (!s.done && pts.length) { const h = pts[pts.length - 1], z = s.width * 4.5; fctx.globalAlpha = 1; fctx.drawImage(SPR.gold, h.x - z, h.y - z, z * 2, z * 2); }
+  }
+}
+function updateFX(dt) {
+  fxClock += dt;
+  if (stream) for (let i = 0; i < stream.rate; i++) parts.push({
+    swirl: true, cx: stream.x + rnd(-14, 14), cy: stream.y + rnd(-8, 8), ang: rnd(0, 6.28), spd: rnd(140, 280),
+    age: 0, max: rnd(1.2, 2.4), size: rnd(4, 11), spr: Math.random() < .6 ? 'gold' : 'cyan'
+  });
+  fctx.clearRect(0, 0, vw(), vh());
+  fctx.globalCompositeOperation = 'lighter';
+  drawStreaks(dt);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.age += dt;
+    if (p.age > p.max) { parts.splice(i, 1); continue; }
+    if (p.swirl) {
+      const a = p.age;
+      p.x = p.cx + Math.sin(p.ang + a * 3.2) * (10 + a * 70);
+      p.y = p.cy - a * p.spd;
+    } else {
+      p.vy += p.g * dt; const d = Math.max(0, 1 - p.drag * dt); p.vx *= d; p.vy *= d;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.rocket) {
+        if (Math.random() < .7) parts.push({ x: p.x, y: p.y, vx: rnd(-20, 20), vy: rnd(20, 60), g: 40, drag: 2, age: 0, max: .45, size: 4, spr: 'gold' });
+        if (p.vy >= -20 || p.y <= p.ty) { explode(p.x, p.y, p.col); parts.splice(i, 1); continue; }
+      }
+    }
+    let al = 1 - p.age / p.max; if (p.flick) al *= .6 + Math.random() * .4;
+    fctx.globalAlpha = Math.max(0, al);
+    fctx.drawImage(SPR[p.spr], p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+  }
+  fctx.globalAlpha = 1; fctx.globalCompositeOperation = 'source-over';
+}
+
+let lastT = performance.now(), scrollV = 0;   // scrollV: extra downward drift while the camera tilts up
+function frame(now) {
+  const dt = Math.min(.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
+  windTarget += (.4 - windTarget) * dt * .8; wind += (windTarget - wind) * dt * 2;
+  sctx.clearRect(0, 0, vw(), vh());
+  for (const f of flakes) {
+    f.y += (f.vy * snowBoost + scrollV * (.4 + f.r / 4)) * dt;
+    f.x += (Math.sin(t * f.sf + f.ph) * f.amp * .05 + wind * f.r * 3.5) * dt * 10;
+    if (f.y > vh() + 10) Object.assign(f, newFlake(false));
+    if (f.x > vw() + 60) f.x = -50; else if (f.x < -60) f.x = vw() + 50;
+    sctx.globalAlpha = f.a; const s = f.r * 2.2;
+    sctx.drawImage(SPR.snow, f.x - s, f.y - s, s * 2, s * 2);
+  }
+  sctx.globalAlpha = 1;
+  updateFX(dt);
+  requestAnimationFrame(frame);
+}
+
+/* ============================ SCENE LAYOUT ============================ */
+let W = {};   // world rect on screen {x,y,w,h}
+const toScreen = (fx, fy) => ({ x: W.x + fx * W.w, y: W.y + fy * W.h + (gsap.getProperty('#world', 'y') || 0) });
+function layout() {
+  let w, h;
+  if (vw() / vh() > IMG_A) { w = vw(); h = w / IMG_A; } else { h = vh(); w = h * IMG_A; }
+  W = { w, h, x: (vw() - w) / 2, y: (vh() - h) / 2 };
+  Object.assign($('world').style, { left: W.x + 'px', top: W.y + 'px', width: w + 'px', height: h + 'px' });
+  const s = CONFIG.santa;
+  Object.assign($('mask').style, { left: (s.x - s.w / 2) * w + 'px', top: (s.y - s.h / 2) * h + 'px', width: s.w * w + 'px', height: s.h * h + 'px' });
+  // ornaments: keep each one inside the visible part of the screen (narrow screens crop the sides)
+  balls.forEach(b => {
+    const bw = b.spot.s * w;
+    let sx = W.x + b.spot.x * w; sx = Math.max(bw * .9, Math.min(vw() - bw * .9, sx));
+    let sy = W.y + b.spot.y * h; sy = Math.max(vh() * .2, Math.min(vh() * .84, sy));
+    Object.assign(b.el.style, { width: bw + 'px', left: sx - W.x - bw / 2 + 'px', top: sy - W.y - bw * .65 + 'px' });
+  });
+}
+
+/* ============================ MASK ============================ */
+const puffs = [];
+function buildMask() {
+  const m = $('mask');
+  // a fluffy snow cloud made of puffs, grouped so each found ornament blows one group away
+  const P = [[.5,.14,.5],[.28,.26,.46],[.72,.26,.46],[.5,.36,.56],[.22,.46,.46],[.78,.46,.46],[.5,.56,.58],[.3,.66,.48],
+             [.7,.66,.48],[.5,.76,.52],[.26,.84,.44],[.74,.84,.44],[.5,.92,.42],[.42,.46,.4],[.58,.7,.4]];
+  P.forEach(([x, y, s], i) => {
+    const d = document.createElement('div'); d.className = 'puff';
+    Object.assign(d.style, { left: (x - s / 2) * 100 + '%', top: `calc(${y * 100}% - ${s * 50}cqw)`, width: s * 100 + '%', aspectRatio: '1' });
+    m.insertBefore(d, $('maskQ'));
+    puffs.push({ el: d, group: i % CONFIG.spots.length, x, y });
+    gsap.to(d, { x: rnd(-6, 6), y: rnd(-8, 8), scale: rnd(.95, 1.06), duration: rnd(2, 3.4), yoyo: true, repeat: -1, ease: 'sine.inOut' });
+  });
+  m.style.containerType = 'inline-size';
+  gsap.to('#maskQ', { scale: 1.12, duration: 1, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+}
+function maskStep(k) {        // k = ornaments found so far (1..5)
+  const left = 1 - k / CONFIG.spots.length;
+  gsap.to('#frost', { opacity: .35 + left * .65, duration: .9 });
+  $('frost').style.backdropFilter = $('frost').style.webkitBackdropFilter = `blur(${4 + left * 14}px)`;
+  puffs.filter(p => p.group === k - 1).forEach(p => {
+    gsap.killTweensOf(p.el);
+    gsap.to(p.el, { x: (p.x - .5) * 260 + rnd(-30, 30), y: (p.y - .5) * 160 - 60, scale: 1.6, autoAlpha: 0, duration: 1.3, ease: 'power2.out' });
+  });
+  if (k === 1) gsap.to('#maskQ', { autoAlpha: 0, duration: .5 });
+}
+
+/* ============================ ORNAMENTS ============================ */
+const balls = CONFIG.spots.map((spot, i) => {
+  const el = document.createElement('div'); el.className = 'ball';
+  el.innerHTML = `<img src="${CONFIG.balls[spot.t]}" alt="Ornament">`;
+  $('world').appendChild(el);
+  el.style.setProperty('--d', (i * .4).toFixed(1) + 's');
+  const b = { el, spot, i, found: false };
+  // gentle swing from the hook + an occasional glint to hint where it hides
+  b.swing = gsap.fromTo(el, { rotation: -4 }, { rotation: 4, duration: rnd(1.4, 2), yoyo: true, repeat: -1, ease: 'sine.inOut', delay: rnd(0, 1) });
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); collect(b); });
+  el.addEventListener('pointerenter', () => !b.found && gsap.to(el, { scale: 1.18, duration: .2 }));
+  el.addEventListener('pointerleave', () => !b.found && gsap.to(el, { scale: 1, duration: .2 }));
+  return b;
+});
+setInterval(() => {               // glints
+  if (state !== 'hunt') return;
+  const left = balls.filter(b => !b.found); if (!left.length) return;
+  const b = left[(Math.random() * left.length) | 0], r = b.el.getBoundingClientRect();
+  sparkle(r.left + r.width * .35, r.top + r.height * .45, 6, 'snow', 50);
+}, 1400);
+
+/* one ornament at a time "breathes" (gentle glow + swell) so guests feel it is tappable */
+let breathIdx = 0, breathTl = null, breathBall = null;
+function breatheNext() {
+  if (state !== 'hunt') return;
+  const left = balls.filter(b => !b.found); if (!left.length) return;
+  const b = left[breathIdx++ % left.length], img = b.el.querySelector('img');
+  breathBall = b;
+  breathTl = gsap.timeline({ onComplete: breatheNext })
+    .to(img, { scale: 1.28, filter: 'brightness(1.25) saturate(1.1) drop-shadow(0 0 10px rgba(255,215,110,.95))', duration: 1.1, ease: 'sine.inOut' })
+    .to(img, { scale: 1, filter: 'brightness(.92) saturate(.92) drop-shadow(0 0 0px rgba(255,215,110,0))', duration: 1.1, ease: 'sine.inOut' })
+    .to({}, { duration: .5 });
+}
+function breatheText() {
+  gsap.to('#subText', { scale: 1.06, boxShadow: '0 0 34px rgba(255,205,100,.75)', duration: 1.3, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+}
+
+/* if nobody finds an ornament for a while, ring the next one */
+const HINT_AFTER = 8;          // seconds without a find before the hint ring appears
+let hintCall = null;
+function clearHint() { document.querySelectorAll('.hint').forEach(h => h.remove()); }
+function armHint() {
+  hintCall && hintCall.kill(); clearHint();
+  if (state !== 'hunt') return;
+  hintCall = gsap.delayedCall(HINT_AFTER, () => {
+    const b = balls.find(b => !b.found); if (!b || state !== 'hunt') return;
+    const r = document.createElement('div'); r.className = 'hint'; b.el.appendChild(r);
+  });
+}
+
+function buildTray() {
+  $('tray').innerHTML = CONFIG.spots.map(s => `<div class="slot"><img src="${CONFIG.balls[s.t]}" alt=""></div>`).join('');
+  updateCounter();
+}
+function updateCounter() { $('counter').textContent = `${found} / ${CONFIG.spots.length} ornaments found`; }
+
+function collect(b) {
+  if (state !== 'hunt' || b.found) return;
+  audio.startMusic();
+  b.found = true; b.el.classList.add('found'); b.swing.kill(); clearHint(); armHint();
+  if (breathBall === b) { breathTl.kill(); gsap.set(b.el.querySelector('img'), { scale: 1, clearProps: 'filter' }); gsap.delayedCall(.8, breatheNext); }
+  const idx = found++, r = b.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  audio.collect(idx);
+  sparkle(cx, cy, 36, 'gold', 280); sparkle(cx, cy, 14, 'red', 200);
+  const slot = $('tray').children[idx], sr = slot.getBoundingClientRect();
+  // pop, then fly in an arc down to its slot in the tray
+  document.body.appendChild(b.el);                       // leave the world so it can fly over the UI
+  Object.assign(b.el.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 9, margin: 0 });
+  gsap.set(b.el, { rotation: 0, x: 0, y: 0, scale: 1 });
+  const tx = sr.left + sr.width / 2 - cx, ty = sr.top + sr.height / 2 - cy, sc = (sr.width * .78) / r.width;
+  gsap.timeline({ onComplete: () => {
+      b.el.remove(); slot.classList.add('on');
+      gsap.fromTo(slot, { scale: 1.5 }, { scale: 1, duration: .6, ease: 'back.out(3)' });
+      sparkle(sr.left + sr.width / 2, sr.top + sr.height / 2, 18, 'gold', 160);
+      updateCounter();
+    } })
+    .to(b.el, { scale: 1.5, duration: .22, ease: 'back.out(3)' })
+    .to(b.el, { x: tx, duration: .75, ease: 'power1.inOut' }, .3)
+    .to(b.el, { y: ty, duration: .75, ease: 'back.in(1.4)' }, .3)
+    .to(b.el, { scale: sc, rotation: 360, duration: .75, ease: 'power1.in' }, .3);
+  // a sparkle trail from the ornament to the snow cloud over Santa
+  const m = $('mask').getBoundingClientRect(), mx = m.left + m.width / 2, my = m.top + m.height / 2;
+  for (let i = 0; i < 14; i++) setTimeout(() => { const t = i / 13; sparkle(cx + (mx - cx) * t, cy + (my - cy) * t - Math.sin(t * Math.PI) * 80, 3, 'cyan', 40); }, i * 30);
+  const k = found; gsap.delayedCall(.42, () => maskStep(k));
+  if (found === CONFIG.spots.length) gsap.delayedCall(1.6, revealSanta);
+}
+
+/* ============================ SEQUENCE ============================ */
+function revealSanta() {
+  state = 'revealed';
+  audio.reveal();
+  const m = $('mask').getBoundingClientRect();
+  sparkle(m.left + m.width / 2, m.top + m.height / 2, 90, 'gold', 520);
+  gsap.to('#mask', { autoAlpha: 0, scale: 1.25, duration: 1.2, ease: 'power2.out' });
+  gsap.to(['#tray', '#counter'], { autoAlpha: 0, y: 20, duration: .6, delay: .6 });
+  gsap.to('#subText', { autoAlpha: 0, duration: .3, onComplete: () => { $('subText').textContent = CONFIG.foundText; gsap.to('#subText', { autoAlpha: 1, duration: .4 }); } });
+  gsap.delayedCall(1.9, openGift);
+}
+
+function openGift() {
+  state = 'opening';
+  const anim = $('anim'), F = CONFIG.openFrames, ms = CONFIG.frameMs;
+  // the GIF plays exactly once, frame by frame, cross-faded in over the scene
+  anim.src = F[0];
+  gsap.fromTo(anim, { autoAlpha: 0 }, { autoAlpha: 1, duration: .6 });
+  gsap.to(['#title', '#tray', '#counter', '.ball'], { autoAlpha: 0, duration: .6 });
+  F.forEach((src, i) => i && gsap.delayedCall(i * ms / 1000, () => { anim.src = src; }));
+  const boxAt = () => toScreen(CONFIG.boxInGif.x, CONFIG.boxInGif.y);
+  gsap.delayedCall(ms * 1.2 / 1000, () => {     // gift lid opens → light pours out
+    audio.magic();
+    const p = boxAt();
+    gsap.set('#boxGlow', { x: p.x, y: p.y, autoAlpha: 1 });
+    gsap.fromTo('#boxGlow', { scale: .15, opacity: 0 }, { scale: .45, opacity: 1, duration: .6 });
+    sparkle(p.x, p.y, 30, 'gold', 260);
+    for (let i = 0; i < 5; i++) {                // streaks of light flowing out of the gift, curving up into the sky
+      const ex = p.x + rnd(.18, .32) * vw(), sx = p.x + rnd(-15, 15);
+      streak({ x: sx, y: p.y }, { x: sx + rnd(30, 90), y: p.y - rnd(.08, .14) * vh() },
+             { x: ex - rnd(.05, .12) * vw(), y: p.y - rnd(.35, .5) * vh() }, { x: ex, y: -60 }, rnd(1.3, 1.8), i * .16);
+    }
+  });
+  gsap.delayedCall(ms * 2 / 1000, goToSky);               // the camera starts tilting up while the GIF is still playing
+}
+
+function goToSky() {
+  state = 'sky';
+  const D = 3.4, C = { x: vw() / 2, y: vh() * .44 };
+  // the sky is glued to the top of the scene: its soft, fading bottom always overlaps the scene's own sky, so there is no seam
+  const SOLID = .72 * 1.4 * vh();                  // height of the fully opaque part of the sky
+  const glue = () => gsap.set('#sky', { y: W.y + gsap.getProperty('#world', 'y') - SOLID });
+  gsap.set('#sky', { visibility: 'visible', opacity: 0 }); glue();
+  const tl = gsap.timeline();
+  tl.to('#boxGlow', { autoAlpha: 0, duration: .6 }, .4)
+    .to('#sky', { opacity: 1, duration: .9, ease: 'sine.inOut' }, .3)
+    .to('#world', { y: SOLID - W.y, duration: D, ease: 'power2.inOut', onUpdate: glue }, .5)
+    .to(window, { duration: D, ease: 'power2.inOut', onUpdate() { scrollV = 260 * Math.sin(this.progress() * Math.PI); } }, .5);
+  // light streaks keep rushing up past the camera as it rises
+  for (let i = 0; i < 7; i++) tl.call(() => {
+    const sx = rnd(.3, .6) * vw(), ex = sx + rnd(.15, .3) * vw();
+    streak({ x: sx, y: vh() + 40 }, { x: sx + rnd(20, 80), y: vh() * .6 }, { x: ex - rnd(60, 140), y: vh() * .25 }, { x: ex, y: -60 }, rnd(.9, 1.3));
+  }, null, .6 + i * .32);
+  // then they sweep in from below and meet in the middle of the sky
+  let arrived = 0;
+  for (let i = 0; i < 6; i++) tl.call(() => {
+    const side = i % 2 ? 1 : -1, sx = C.x + side * rnd(.08, .3) * vw();
+    streak({ x: sx, y: vh() + 40 }, { x: sx + side * rnd(40, 120), y: vh() * .75 }, { x: C.x + side * rnd(120, 260), y: C.y + rnd(40, 120) }, C, rnd(1.1, 1.4), 0, rnd(2.4, 3.6),
+      () => { sparkle(C.x, C.y, 10, 'gold', 120); if (++arrived === 1) { gsap.set('#boxGlow', { ...C, autoAlpha: 1 }); gsap.fromTo('#boxGlow', { scale: .1, opacity: 0 }, { scale: .55, opacity: 1, duration: .6 }); } });
+  }, null, D - .5 + i * .12);
+  tl.to('#boxGlow', { scale: .3, duration: .3, ease: 'power2.in' }, D + 1.35)
+    .call(burst, null, D + 1.6);
+}
+
+function burst() {      // …and bursts open, revealing the programme name
+  audio.pop();
+  const p = { x: vw() / 2, y: vh() * .44 };
+  gsap.fromTo('#rays', { x: p.x, y: p.y, autoAlpha: 0, scale: .1 }, { autoAlpha: 1, scale: 1, duration: 1.4, ease: 'power2.out' });
+  gsap.to('#rays', { rotation: 360, duration: 40, repeat: -1, ease: 'none' });
+  gsap.to('#boxGlow', { scale: 2.6, duration: .8, ease: 'power2.out' });
+  sparkle(p.x, p.y, 140, 'gold', 600); sparkle(p.x, p.y, 60, 'cyan', 440);
+  gsap.timeline()
+    .fromTo('#flash', { autoAlpha: 0 }, { autoAlpha: .7, duration: .2, ease: 'power2.in' }, .2)
+    .to('#flash', { autoAlpha: 0, duration: 1 }, .4)
+    .call(launch, null, .35)
+    .to('#boxGlow', { scale: 1.6, opacity: .55, duration: 1.5 }, 1.3);
+
+}
+
+function launch() {
+  state = 'launched';
+  audio.fanfare();
+  $('eyebrow').textContent = CONFIG.eyebrow; $('tagline').textContent = CONFIG.tagline; $('tagline').style.display = CONFIG.tagline ? '' : 'none';
+  const nameEl = $('eventName'); nameEl.innerHTML = '';
+  const chars = [];
+  CONFIG.eventName.split(' ').forEach((word, wi) => {      // words never break mid-word
+    if (wi) nameEl.appendChild(document.createTextNode(' '));
+    const w = document.createElement('span'); w.style.whiteSpace = 'nowrap'; nameEl.appendChild(w);
+    [...word].forEach(ch => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = ch; w.appendChild(s); chars.push(s); });
+  });
+  gsap.set('#launch', { autoAlpha: 1 });
+  gsap.set(['#eyebrow', '#tagline', '#replay', ...chars], { autoAlpha: 0 });
+  const c = { x: vw() / 2, y: vh() * .44 };
+  // every letter flies out of the light to its place
+  chars.forEach((ch, i) => {
+    const b = ch.getBoundingClientRect(), dx = c.x - (b.left + b.width / 2), dy = c.y - (b.top + b.height / 2);
+    gsap.fromTo(ch, { x: dx, y: dy, scale: .1, rotation: rnd(-180, 180), autoAlpha: 0 },
+      { x: 0, y: 0, scale: 1, rotation: 0, autoAlpha: 1, duration: 1.3, delay: .2 + i * .055, ease: 'expo.out' });
+  });
+  const tEnd = .2 + chars.length * .055 + .6;
+  gsap.fromTo('#eyebrow', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd - .3 });
+  gsap.fromTo('#tagline', { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: .8, delay: tEnd });
+  gsap.fromTo('#replay', { autoAlpha: 0 }, { autoAlpha: 1, duration: .8, delay: tEnd + 1.5 });
+  gsap.fromTo(chars, { filter: 'brightness(1)' }, { filter: 'brightness(1.6)', duration: .35, stagger: .05, yoyo: true, repeat: 1, delay: tEnd + .4 });
+  snowBoost = 1.25;
+  for (let i = 0; i < 12; i++) setTimeout(firework, 900 + i * 450 + rnd(0, 200));
+  setInterval(() => { if (Math.random() < .55) firework(); }, 2800);
+}
+
+/* ============================ WIRING ============================ */
+$('titleText').textContent = CONFIG.title;
+$('subText').textContent = CONFIG.subtitle;
+$('scene').src = CONFIG.scene;
+$('sky').querySelector('img').src = CONFIG.sky;
+CONFIG.openFrames.forEach(s => { const i = new Image(); i.src = s; });     // preload the GIF frames
+addEventListener('pointerdown', () => { audio.unlock(); audio.startMusic(); });
+$('replay').addEventListener('pointerdown', e => e.stopPropagation());
+$('replay').addEventListener('click', () => location.reload());
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'm') $('muteBtn').click();
+  if ((k === 'enter' || k === ' ') && state === 'hunt') {
+    e.preventDefault(); audio.unlock(); audio.startMusic();
+    const b = balls.find(b => !b.found); b && collect(b);
+  }
+});
+addEventListener('resize', () => {
+  sizeCanvases();
+  if (state === 'hunt' || state === 'revealed' || state === 'opening') layout();
+});
+
+buildMask(); buildTray(); layout(); sizeCanvases();
+requestAnimationFrame(frame);
+// entrance
+gsap.from('#titleText', { y: -40, autoAlpha: 0, duration: 1.2, ease: 'back.out(1.6)' });
+gsap.from('#subText', { y: 20, autoAlpha: 0, duration: .9, delay: .5 });
+gsap.from('#tray .slot', { y: 40, autoAlpha: 0, duration: .6, stagger: .08, delay: .8, ease: 'back.out(2)' });
+gsap.from('.ball', { scale: 0, duration: .6, stagger: .12, delay: 1, ease: 'back.out(2)' });
+gsap.delayedCall(2.2, () => { breatheNext(); breatheText(); armHint(); });
+</script>
+</body>
+</html>
