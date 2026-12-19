@@ -78,8 +78,8 @@ function buildFinalCard(card, backdrop, text) {
       + [8, 6, 4, 2].map((d, i) => t(`fill="${EDGE[i]}" stroke="${EDGE[i]}" stroke-width="3"`, d)).join('')
       + t('fill="url(#gold)" stroke="#fff3bf" stroke-width="1.6"', 0));
   };
-  layer('line1', line('p1', 'M446 206Q800 164 1180 167', 148, 706, text.lines[0]), [800, 630]);
-  layer('line2', line('p2', 'M368 374Q790 298 1250 305', 154, 854, text.lines[1]), [795, 770]);
+  layer('line1', line('p1', 'M440 206Q795 126 1152 200', 148, 706, text.lines[0]), [800, 630]);
+  layer('line2', line('p2', 'M374 354Q795 254 1216 346', 154, 836, text.lines[1]), [795, 770]);
 
   layer('pineLow', at(pine(760, 430, 470, 462, 66) + pine(760, 440, 540, 500, 58) + pine(760, 450, 650, 528, 50) + pine(810, 430, 1090, 452, 66) + pine(810, 440, 1030, 492, 58) + pine(810, 450, 930, 520, 50)
     + twig([[597, 398, 17, 50], [636, 402, 15, 40], [572, 444, 18], [617, 457, 15], [660, 450, 12], [604, 484, 11]], 700, 440)

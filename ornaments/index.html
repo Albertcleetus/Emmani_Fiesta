@@ -156,7 +156,7 @@ body.intro #fx{z-index:52}
 <div id="controls"><button id="muteBtn" title="Music & sound (M)">♪</button></div>
 <div id="help">Presenter keys · Enter = find next ornament · M = sound</div>
 
-<script src="final-card.js"></script>
+<script src="final-card.js?v=4"></script>
 <script>
 /* ============================ CONFIG — edit for your event ============================ */
 const CONFIG = {
@@ -293,7 +293,8 @@ const SPR = {
 };
 const FW_COLORS = ['gold', 'red', 'green', 'cyan', 'gold'];   // no white: only real snow is white, and it only falls
 const snowCv = $('snow'), sctx = snowCv.getContext('2d'), fxCv = $('fx'), fctx = fxCv.getContext('2d');
-let flakes = [], wind = .4, windTarget = .4, snowBoost = 1;
+let flakes = [], snowBoost = 1;
+const SNOW_SLANT = .2;   // every flake falls in this one direction: 0 = straight down, .2 = slightly to the right
 function sizeCanvases() {
   [snowCv, fxCv].forEach(c => { c.width = vw() * DPR; c.height = vh() * DPR; });
   sctx.setTransform(DPR, 0, 0, DPR, 0, 0); fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -302,10 +303,8 @@ function sizeCanvases() {
 }
 function newFlake(anyY) {
   const r = Math.pow(Math.random(), 2.2) * 3.6 + .6;
-  return { x: rnd(-50, vw() + 50), y: anyY ? rnd(-20, vh()) : rnd(-60, -10), r, vy: 18 + r * 22, ph: rnd(0, 6.28), amp: rnd(8, 30), sf: rnd(.4, 1.2), a: Math.min(1, .35 + r / 4) };
+  return { x: rnd(-50, vw() + 50), y: anyY ? rnd(-20, vh()) : rnd(-60, -10), r, vy: 18 + r * 22, a: Math.min(1, .35 + r / 4) };
 }
-let lastPX = null;
-addEventListener('pointermove', e => { if (lastPX !== null) windTarget = Math.max(-6, Math.min(6, (e.clientX - lastPX) * .15)); lastPX = e.clientX; });
 
 const parts = [];
 let stream = null;   // continuous magic emitter {x,y,rate}
@@ -407,14 +406,13 @@ function updateFX(dt) {
 
 let lastT = performance.now(), lastPan = 0;   // lastPan: scene position at the previous frame
 function frame(now) {
-  const dt = Math.min(.05, (now - lastT) / 1000), t = now / 1000; lastT = now;
-  windTarget += (.4 - windTarget) * dt * .8; wind += (windTarget - wind) * dt * 2;
+  const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
   // when the camera tilts up, the snow moves down together with the scene, so it never seems to rise against the picture
   const panY = gsap.getProperty('#world', 'y') || 0, pan = Math.max(0, panY - lastPan); lastPan = panY;
   sctx.clearRect(0, 0, vw(), vh());
   for (const f of flakes) {
     f.y += f.vy * snowBoost * dt + pan;
-    f.x += (Math.sin(t * f.sf + f.ph) * f.amp * .05 + wind * f.r * 3.5) * dt * 10;
+    f.x += f.vy * snowBoost * dt * SNOW_SLANT;
     if (f.y > vh() + 10) Object.assign(f, newFlake(false));
     if (f.x > vw() + 60) f.x = -50; else if (f.x < -60) f.x = vw() + 50;
     sctx.globalAlpha = f.a; const s = f.r * 2.2;
